@@ -4,7 +4,7 @@ render_frames detects bright and dark regions in the cached base/running
 differences, samples the cached TV-L1 flow along their edges and at their
 centroids, and draws each frame: difference panel(s) with contours and speed-
 coloured arrows, PFSS and AR field lines, an optional disk image and the
-LAT/GOES light curves. Optical flow is not re-estimated here.
+GOES/STIX/user light curves. Optical flow is not re-estimated here.
 
 Axes are in solar radii; LASCO ticks are symmetric values inside the field.
 Speed colour bar, one axis for all frames: colorbar_style 'continuous'
@@ -17,6 +17,7 @@ per-frame masks and parameters.json in final_image_folder.
 Importable: render_frames, write_mp4, speed_colour_axis, auto_speed_bins, speed_axis_max.
 """
 from pathlib import Path
+from lc_panel import read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL
 import copy,csv,json,io,warnings,pickle,re
 import shutil,subprocess,tempfile
 from functools import lru_cache
@@ -160,7 +161,7 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 	pfss_needed, pfss_models, disk_max_minutes, bright_border, dark_border, new_border, border_width,
 	n_open, n_global_closed, n_closed, ar_half_lon, ar_half_lat, ar_half_box_arcsec, spoke_pa,
 	spoke_halfwidth, spoke_arrow_buffer_deg, mask_buffer_px, detect_sigma, detect_min_area, region_span_rsun, weak_bright_factor,
-	flow_support_radius_rsun, bright_contrast, bright_min_area, arrow_min_area, detect_floor, max_gap_seconds, dpi, colorbar_style='discrete', speed_limits='auto', stix_csv=None, stix_band='4-10 keV'):
+	flow_support_radius_rsun, bright_contrast, bright_min_area, arrow_min_area, detect_floor, max_gap_seconds, dpi, colorbar_style='discrete', speed_limits='auto', stix=None, user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points'):
 	"""Render aligned motion products using settings supplied by the task script.
 
 	n_AR_open: maximum number of open AR field lines (magenta) drawn, spread evenly
@@ -191,9 +192,9 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 	boundaries or 'auto' = SPEED_LADDER up to the fastest vector) or 'continuous'
 	(speed_limits 'auto' = 0 to the fastest vector rounded up, or (vmin, vmax)).
 	One colour axis for all frames; the fastest drawn vector in sT-eT sets 'auto'.
-	stix_csv: CSV from Multiwb_datamine.get_STIX_LC; its stix_band column (default
-	4-10 keV, the STIX band of GOES XRS-B 1-8 A) is overplotted in red on its own
-	log axis (counts/s, 1-min means) in the light-curve panel. None draws no STIX.
+	Light-curve panel (lc_panel.draw_lc): GOES on the left axis; on right axes the STIX bands
+	in stix (lc_panel.get_stix DataFrame; None: no STIX) and the user CSV user_datacsv
+	(None: none) drawn with user_label, user_ylabel and user_style ('points' or 'line').
 	"""
 	rooted=ar_seed_spacing_deg is not None
 	if rooted:
@@ -351,22 +352,15 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 			f'{len(np.unique(ar_lines["seg"]))} AR traces from fixed Carrington seeds')
 		return global_lines,ar_lines
 
-	lat_csv=Path(user_datacsv).expanduser()
-	if not lat_csv.is_file():lat_csv=motion_cache/lat_csv.name
+	lat_csv=Path(user_datacsv).expanduser() if user_datacsv else None
+	if lat_csv is not None and not lat_csv.is_file():lat_csv=motion_cache/lat_csv.name
 	goes_csv=goes_csv_input or motion_cache/'GOES_flux.csv'
 	if goes_pickle is None:goes=pd.read_csv(goes_csv)
 	else:
 		with Path(goes_pickle).expanduser().open('rb') as f:g=pickle.load(f)
 		goes=pd.DataFrame(dict(datetime=g['Time'],flux=g['Flux']))
-	lat=pd.read_csv(lat_csv)
-	for column,default in (('flux_error_lower',lat.get('flux_error',0.)),('flux_error_upper',lat.get('flux_error',0.)),('is_upper_limit',False),('time_error_seconds',0.)):
-		if column not in lat:lat[column]=default
-	stix=None
-	if stix_csv is not None:
-		stix=pd.read_csv(stix_csv);stix['datetime']=pd.to_datetime(stix['datetime'],utc=True,format='mixed')
-		if stix_band not in stix:raise ValueError(f'{stix_csv} has no {stix_band!r} column; choose one of {[c for c in stix if "keV" in c]}.')
-		stix_1min=stix.set_index('datetime')[stix_band].resample('1min').mean()  # 1-min means of the 4-s quick-look counts
-	for table in (goes,lat):table['datetime']=pd.to_datetime(table['datetime'],utc=True,format='mixed')
+	user=read_user_csv(lat_csv,sT,eT,user_label,user_ylabel,user_style)
+	goes['datetime']=pd.to_datetime(goes['datetime'],utc=True,format='mixed')
 	frames=[];all_rows=[];region_rows=[];centroid_rows=[];centroids={};prior=None;prior_time=None
 	for path in sorted(motion_cache.glob('structures_*.npz')):
 		with np.load(path) as z:data={k:z[k].copy() for k in z.files}
@@ -456,7 +450,7 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 		disk_sources.append(dict(datetime=t.isot,disk_file=str(disk_path) if disk_path else None))
 		fig=plt.figure(figsize=(15,10),dpi=dpi,layout='constrained')
 		fig.get_layout_engine().set(h_pad=.09,rect=(0,0,1,.875))
-		g=fig.add_gridspec(2,len(panel_keys),height_ratios=[4,1.45]);axs=[fig.add_subplot(g[0,j]) for j in range(len(panel_keys))];lc=fig.add_subplot(g[1,:]);rt=lc.twinx()
+		g=fig.add_gridspec(2,len(panel_keys),height_ratios=[4,1.45]);axs=[fig.add_subplot(g[0,j]) for j in range(len(panel_keys))];lc=fig.add_subplot(g[1,:])
 		for ax,key in zip(axs,panel_keys):
 			limit=limits[key] if limits is not None else p99[key][index];title='Quiet-base difference' if key=='base_difference' else 'Running difference'
 			# Display only (detection and arrows use the unsmoothed linear data):
@@ -543,31 +537,11 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 			Line2D([],[],color=dark_border,lw=border_width,ls='--',label='Dark region')]
 		for handle,label in zip(legend,style('legend_labels',[h.get_label() for h in legend])):handle.set_label(label)
 		if style('legend',True):axs[0].legend(handles=legend,loc=style('legend_loc','lower left'),fontsize=style('legend_size',style('xtick_size',15)),facecolor='#303030',labelcolor='white',borderpad=.35,labelspacing=.25,handlelength=1.6)
-		rt.plot(goes.datetime,goes.flux.where(goes.flux>0),color='orange',lw=1.2,label='GOES XRS-B')
-		det=~lat.is_upper_limit.astype(str).str.lower().isin(['true','1']);a=lat.loc[det];b=lat.loc[~det]
-		lc.errorbar(mdates.date2num(a.datetime),a.flux,yerr=[a.flux_error_lower,a.flux_error_upper],xerr=a.time_error_seconds/86400,fmt='o',ms=4,color='#9c260b')
-		lc.errorbar(mdates.date2num(b.datetime),b.flux,yerr=.25*b.flux,xerr=b.time_error_seconds/86400,uplims=True,fmt='o',ms=4,color='#9c260b')
-		lc.axvline(t.to_datetime(),color='black',ls=':',lw=1)
-		lc.set(xlim=[pd.Timestamp(sT),pd.Timestamp(eT)],yscale='log',ylabel='LAT >100 MeV flux\n(ph cm⁻² s⁻¹)',xlabel=f'Time +{sT} (UT)')
-		_w=lat[(lat['datetime']>=pd.Timestamp(sT,tz='UTC'))&(lat['datetime']<=pd.Timestamp(eT,tz='UTC'))]  # LAT axis from points inside sT-eT
-		lo,hi=(_w['flux']-_w['flux_error_lower']).where(lambda x:x>0,_w['flux']).min(),(_w['flux']+_w['flux_error_upper']).max()
-		e10=lambda x:10**np.floor(np.log10(x))  # decade of x
-		if np.isfinite(lo) and np.isfinite(hi) and 0<lo<=hi:  # flux -+ error, rounded out to 1 or 5 x 10^n
-			_m=hi/e10(hi);lc.set_ylim((5 if lo/e10(lo)>=5 else 1)*e10(lo),(1 if _m<=1 else 5 if _m<=5 else 10)*e10(hi))
-		else:lc.set_ylim(1e-8,1e-4)
-		rt.set(yscale='log',ylabel='GOES SXR flux\n(W m⁻²)')
-		if stix is not None:  # STIX in red on a third log axis (counts/s)
-			sx=lc.twinx();sx.spines['right'].set_position(('axes',1.17))
-			sx.plot(stix_1min.index,stix_1min.where(stix_1min>0),color='red',lw=1.1)
-			sx.set_yscale('log');sx.set_ylabel(f'STIX {stix_band}\n(counts s⁻¹)',color='red',fontsize=style('ylabel_size',18))
-			sx.tick_params(axis='y',colors='red',labelsize=style('ytick_size',15));sx.spines['right'].set_color('red')
-		lc.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
-		lc.grid(alpha=.2)
+		lcax=draw_lc(lc,goes,stix,user,(sT,eT),t.to_datetime(),style('ylabel_size',18),style('ytick_size',15),None)
+		rt=lcax[1] if len(lcax)>1 else lc  # inner right axis: its label places the colour bar
+		lc.set_xlabel(f'Time +{sT} (UT)',fontsize=style('xlabel_size',18))
 		lc.text(.02,.98,'(b)',transform=lc.transAxes,va='top',fontsize=style('xlabel_size',18),bbox=dict(facecolor='white',edgecolor='none',pad=1))
-		lc.xaxis.label.set_size(style('xlabel_size',18))
-		lc.yaxis.label.set_size(style('ylabel_size',18));rt.yaxis.label.set_size(style('ylabel_size',18))
 		lc.tick_params(axis='x',labelsize=style('xtick_size',15))
-		for axis in (lc,rt):axis.tick_params(axis='y',labelsize=style('ytick_size',15))
 		fig.canvas.draw()
 		image_box=axs[-1].get_position();bar_box=cb.ax.get_position()
 		fig.set_layout_engine(None)

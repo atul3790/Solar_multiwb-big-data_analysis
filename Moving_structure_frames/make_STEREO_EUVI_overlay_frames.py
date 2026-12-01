@@ -1,9 +1,9 @@
 """STEREO COR2 frames with the EUVI disk inside the occulter, a full-disk EUVI panel and a
-STIX + GOES panel, plus an MP4 per (panel a, panel b) display pair.
+light-curve panel (GOES; STIX and/or a user CSV), plus an MP4 per (panel a, panel b) display pair.
 
 Same layout and display options as make_AIA_LASCO_overlay_frames, whose make_frames does the
-drawing: (a) COR2 with EUVI (intensity) filling the occulter, (b) the EUVI full disk, (c) STIX
-quick-look bands and GOES XRS-B over the whole window in Earth light-arrival UT, with a dotted
+drawing: (a) COR2 with EUVI (intensity) filling the occulter, (b) the EUVI full disk, (c) GOES XRS-B
+with STIX quick-look bands and/or a user CSV over the whole window in Earth light-arrival UT, with a dotted
 line at each frame time shifted from STEREO to Earth by (Earth-Sun - STEREO-Sun distance)/c.
 Each of (a) and (b) is 'rdiff' (running difference), 'bdiff' (base difference at base_time) or
 'intensity'. COR2 and EUVI share the observer, so they are aligned by helioprojective angle.
@@ -45,10 +45,16 @@ from track_coronagraph_flows import write_mp4
 # inner_r    : radius [R_sun] of the EUVI image shown inside the COR2 occulter (EUVI field ~1.6).
 # occ_rsun   : COR2 pixels inside this radius [R_sun] are blanked (occulter pedestal and
 #              diffraction ring in the FITS; science field starts at ~2.5).
-# lc_panel   : 1 adds the STIX + GOES panel; 0 omits it.
+# lc_panel   : 1 adds the light-curve panel: GOES on the left axis, STIX and/or the user CSV on
+#              right axes (offset when both); 0 omits it.
 # stix_dir   : STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused).
-# stix_bands : STIX bands, from '4-10 keV','10-15 keV','15-25 keV','25-50 keV','50-84 keV'.
+# stix_bands : STIX bands, from '4-10 keV','10-15 keV','15-25 keV','25-50 keV','50-84 keV'. None: no STIX.
 # goes_folder: GOES pickle cache (plot_goes_derivative); downloaded if no file covers sT-eT.
+# user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
+#              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
+#              time_error_seconds. None: no user curve.
+# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
 ########### INPUT ###########################################################
 basedir='/path/to/event_folder'
 outdir='STEREO_EUVI_frames/COR2_EUVI171'
@@ -70,6 +76,10 @@ lc_panel=1
 stix_dir='SolO/STIX'
 stix_bands=['4-10 keV','15-25 keV','25-50 keV']
 goes_folder='GOES'
+user_datacsv=None
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'
 #############################################################################
 
 
@@ -100,7 +110,7 @@ if __name__=='__main__':
 		crows=cor_files(f'{sc}/COR2/maps',sT,eT);cfiles=[p for t,p in crows]
 		efiles=nearest([t for t,p in crows],fits_times(f'{sc}/EUVI/{euvi_wave}',Time(sT)-euvi_maxdt*u.s,Time(eT)+euvi_maxdt*u.s),euvi_maxdt)
 		print(f'{len(cfiles)} COR2 images; {sum(e is not None for e in efiles)} with EUVI {euvi_wave} within {euvi_maxdt} s')
-		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder) if lc_panel else None
+		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style) if lc_panel else None
 		base=0 if base_time is None else int(np.argmin([abs((t-Time(base_time)).to_value(u.s)) for t,p in crows]))
 		for pa,pb in panels:
 			out=f'{outdir}_{pa}'+('' if pa==pb else f'-{pb}')

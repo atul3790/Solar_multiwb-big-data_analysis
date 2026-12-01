@@ -1,4 +1,4 @@
-"""AR-focused LASCO/HMI/PFSS + GOES/LAT frames from an existing database.
+"""AR-focused LASCO/HMI/PFSS + GOES/STIX/user light-curve frames from an existing database.
 Core overlay, PFSS and acquisition modules are used unchanged.
 """
 from pathlib import Path
@@ -15,6 +15,7 @@ import glob
 import re
 import urllib.request
 import numpy as np
+from lc_panel import get_stix,save_lightcurve_frames
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -57,7 +58,12 @@ import Multiwb_datamine as dm
 # SDO_product: AIA wavelength (94, 171, 193, ...) or HMI 'magnetogram' / 'continuum'.
 # pfss_dir: Folder of saved PFSS snapshots (shared by all launchers and overlay makers);
 #     missing snapshots are built here when downloads are allowed.
-# user_datacsv: Fermi-LAT light-curve CSV (inside basedir) for the lower panel.
+# user_datacsv: user light-curve CSV inside basedir (e.g. Fermi-LAT, radio): datetime, flux,
+#     optional errors/upper limits (lc_panel). Right axis of the lower panel; None: none.
+# user_label, user_ylabel: legend and right-axis labels of the user CSV curve.
+# user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
+#     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
 # goes_pickle: Explicit GOES pickle (Time, Flux); None uses goes_folder or downloads.
 # goes_folder: GOES cache folder: a pickle spanning sT-eT is reused; downloads are saved
 #     here.
@@ -149,6 +155,11 @@ pfss_dir='./PFSS'    # Saved core build_pfss output
 user_datacsv='LAT_fluxLC.csv'
 goes_pickle=None                    # Existing module GOES .p, or None to fetch/cache
 goes_folder='./GOES'  # GOES cache: read if present, downloads saved here
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'                # 'points' or 'line'
+stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
+stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
 SRS_folder='./NOAA_SRS'  # NOAA SRS reports: read here, downloads saved here (shared with STEREO and flow codes)
 outdir='./LASCO_LAT_frames'
 final_image_folder='./LASCO_LAT_frames/pfss_lasC3bd_HMI_LC' # Final overlay + light-curve PNG destination
@@ -205,7 +216,7 @@ download=True                      # True fills missing images/PFSS; False reuse
 PFSS_dT*=3600                      # Convert hours to seconds internally
 img_folder=LASCO_imgfolder
 pfss_kwargs={'rss':rss,'nrho':nrho,'r_seed':r_seed,'n_lon':n_lon,'n_lat':n_lat}
-lat_csv=Path(user_datacsv)  # inside basedir
+lat_csv=Path(user_datacsv) if user_datacsv else None  # inside basedir
 def helioviewer_requests(folder,detector):
 	"""Infer previous request (start,end,cadence) tuples from JP2 names only."""
 	times=[]
@@ -409,101 +420,6 @@ def covering_goes(folder,start,end,tol_s=2.):
 	if best:print(f'GOES: reusing {best[2]}',flush=True)
 	return best[1] if best else None
 
-def save_lightcurve_frames(frames,goes,flux_csv,sT,eT,outdir,
-	figsize=(10,12),dpi=90,flux_label='LAT >100 MeV',
-	flux_ylabel=r'LAT flux (ph cm$^{-2}$ s$^{-1}$)'):
-	"""Combine existing overlay PNGs with GOES and optional UTC flux/error CSV.
-
-	goes: DataFrame indexed by datetime, with 'flux' in W/m2.
-	CSV: datetime,flux,flux_error; optional asymmetric flux_error_lower/upper,
-	is_upper_limit and time_error_seconds. LAT flux is in ph cm^-2 s^-1.
-	Returns final PNG paths; exposure timestamps are parsed from overlay names.
-	"""
-	start,end=pd.Timestamp(sT,tz='UTC'),pd.Timestamp(eT,tz='UTC')
-	folder=Path(outdir)
-	folder.mkdir(parents=True,exist_ok=True)
-	goes=goes.copy()
-	goes.index=pd.to_datetime(goes.index,utc=True)
-	goes=goes.sort_index().loc[start:end]
-	if goes.empty:
-		raise ValueError('No GOES samples in the event interval')
-	lat=None
-	if flux_csv is not None:
-		lat=pd.read_csv(flux_csv)
-		lat['datetime']=pd.to_datetime(lat['datetime'],utc=True)
-		lat=lat.loc[lat['datetime'].between(start,end)].sort_values('datetime')
-		if 'is_upper_limit' not in lat:
-			lat['is_upper_limit']=False
-		lat['is_upper_limit']=lat['is_upper_limit'].astype(str).str.lower().isin(['true','1'])
-		if not np.all(np.isfinite(lat['flux'])&(lat['flux']>0)):
-			raise ValueError('CSV flux must be finite and positive for the log axis')
-	written=[]
-	for frame in frames:
-		stamp=pd.Timestamp(dt.strptime(Path(frame).stem.removeprefix('overlay_'),
-			'%Y%m%d_%H%M%S'),tz='UTC')
-		fig=plt.figure(figsize=figsize,dpi=dpi)
-		try:
-			grid=fig.add_gridspec(2,1,height_ratios=[3,1.35],hspace=0.06)
-			image_ax=fig.add_subplot(grid[0])
-			image_ax.imshow(plt.imread(frame))
-			image_ax.axis('off')
-			ax=fig.add_subplot(grid[1])
-			gax=ax.twinx() if lat is not None else ax
-			gax.plot(goes.index,goes['flux'].where(goes['flux']>0),
-				color='orange',lw=1.3,label='GOES XRS-B')
-			gax.set_yscale('log')
-			gax.set_ylim(1e-7,1e-3)
-			gax.set_ylabel(r'GOES flux (W m$^{-2}$)',fontsize=17)
-			gax.tick_params(labelsize=14)
-			if lat is not None:
-				det=lat.loc[~lat['is_upper_limit']]
-				if not det.empty:
-					yerr=det[['flux_error_lower','flux_error_upper']].to_numpy().T if {
-						'flux_error_lower','flux_error_upper'}.issubset(det.columns) else det['flux_error'].to_numpy()
-					xerr=det['time_error_seconds'].to_numpy()/86400 if 'time_error_seconds' in det else None
-					ax.errorbar(mdates.date2num(det['datetime'].tolist()),det['flux'],yerr=yerr,xerr=xerr,
-						fmt='o',color='red',ms=5,capsize=3,lw=1,label=flux_label)
-				ul=lat.loc[lat['is_upper_limit']]
-				if not ul.empty:
-					# Arrow length is only a plotting choice, not a measured error.
-					ax.errorbar(mdates.date2num(ul['datetime'].tolist()),ul['flux'],yerr=0.3*ul['flux'],
-						xerr=ul['time_error_seconds'].to_numpy()/86400 if 'time_error_seconds' in ul else None,uplims=True,
-						fmt='v',color='blue',ms=5,capsize=3,lw=1,label='LAT upper limit')
-				ax.set_yscale('log')
-				w=lat[(lat['datetime']>=pd.Timestamp(sT,tz='UTC'))&(lat['datetime']<=pd.Timestamp(eT,tz='UTC'))]  # only points inside sT-eT set the axis
-				err=lambda side:w.get(f'flux_error_{side}',w.get('flux_error',0.))
-				lo,hi=(w['flux']-err('lower')).where(lambda x:x>0,w['flux']).min(),(w['flux']+err('upper')).max()
-				e10=lambda x:10**np.floor(np.log10(x))  # decade of x
-				if np.isfinite(lo) and np.isfinite(hi) and 0<lo<=hi:  # flux -+ error, rounded out to 1 or 5 x 10^n
-					m=hi/e10(hi);ax.set_ylim((5 if lo/e10(lo)>=5 else 1)*e10(lo),(1 if m<=1 else 5 if m<=5 else 10)*e10(hi))
-				else:ax.set_ylim(1e-8,1e-4)
-				ax.set_ylabel(flux_ylabel,fontsize=17)
-			ax.axvline(stamp,color='black',ls='--',lw=1.5)
-			ax.text(0.02,0.97,stamp.strftime('%Y-%m-%d %H:%M:%S UT'),
-				transform=ax.transAxes,ha='left',va='top',fontsize=12)
-			ax.set_xlim(start,end)
-			ax.xaxis.set_major_locator(mdates.HourLocator(byhour=[1,4,7,10,13,16,19,22]))
-			ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
-			date=start.strftime('%Y-%m-%d')
-			if start.date()!=end.date():
-				date+=' — '+end.strftime('%Y-%m-%d')
-			ax.set_xlabel('Time (UT) '+date,fontsize=17)
-			ax.tick_params(labelsize=14)
-			ax.grid(alpha=0.2)
-			handles,labels=ax.get_legend_handles_labels()
-			if gax is not ax:
-				h,l=gax.get_legend_handles_labels()
-				handles+=h
-				labels+=l
-			ax.legend(handles,labels,loc='upper right',fontsize=11)
-			fig.subplots_adjust(left=0.13,right=0.86,bottom=0.08,top=0.99)
-			path=folder/f'overlay_{stamp:%Y%m%d_%H%M%S}.png'
-			fig.savefig(path,dpi=dpi)  # Fixed dimensions for movie assembly.
-			written.append(str(path))
-		finally:
-			plt.close(fig)
-	return written
-
 def _init_frame_worker(settings):
 	"""Load shared rendering settings once in each worker."""
 	globals().update(settings)
@@ -669,7 +585,7 @@ def _safe_overlay_frame(task):
 def _render_lightcurve_frame(task):
 	job,settings=task
 	return save_lightcurve_frames([job],settings['_frame_goes'],settings['lat_csv'],
-		settings['sT'],settings['eT'],Path(settings['final_image_folder']).expanduser(),dpi=settings['dpi'])
+		settings['sT'],settings['eT'],Path(settings['final_image_folder']).expanduser(),dpi=settings['dpi'],**settings['lc_kw'])
 
 if __name__=='__main__':
 	_unset=[k for k in ('basedir','sT','eT','base_diff_DT') if k in globals() and ('YYYY' in str(globals()[k]) or str(globals()[k]).startswith('/path/to'))]
@@ -936,11 +852,12 @@ if __name__=='__main__':
 			with Path(goes_pickle).open('rb') as fil:
 				g=pickle.load(fil)
 			goes=pd.DataFrame({'flux':g['Flux']},index=pd.to_datetime(g['Time'],utc=True))
+		lc_kw=dict(flux_label=user_label,flux_ylabel=user_ylabel,user_style=user_style,stix=get_stix(sT,eT,stix_dir,stix_bands))
 		if nproc==1 or not frames:
-			paths=save_lightcurve_frames(frames,goes,lat_csv,sT,eT,Path(final_image_folder).expanduser(),dpi=dpi)
+			paths=save_lightcurve_frames(frames,goes,lat_csv,sT,eT,Path(final_image_folder).expanduser(),dpi=dpi,**lc_kw)
 		else:
 			settings={'_frame_goes':goes,'lat_csv':lat_csv,'sT':sT,'eT':eT,
-				'final_image_folder':final_image_folder,'dpi':dpi}
+				'final_image_folder':final_image_folder,'dpi':dpi,'lc_kw':lc_kw}
 			with get_context('spawn').Pool(nproc,initializer=_init_frame_worker,initargs=({},)) as pool:
 				paths=[p for group in pool.imap(_render_lightcurve_frame,((frame,settings) for frame in frames),chunksize=1) for p in group]
 		print(f'Saved {len(paths)} PNG frames in {Path(final_image_folder).expanduser().resolve()}')

@@ -1,10 +1,10 @@
-"""Solar Orbiter Metis moving-structure frames: contours, edge and centroid flow arrows, PFSS, EUI disk and LAT/GOES light curves.
+"""Solar Orbiter Metis moving-structure frames: contours, edge and centroid flow arrows, PFSS, EUI disk and GOES/STIX/user light curves.
 
 Same analysis as the STEREO launcher, from Solar Orbiter: detects bright and dark
 structures in quiet-base and running difference Metis images (noise-sigma units,
 ring noise profile), tracks their apparent motion with TV-L1 optical flow, and
 draws them with PFSS field lines projected from Solar Orbiter's position, an EUI
-disk image from the same viewpoint and the LAT/GOES light curves. Saves PNG
+disk image from the same viewpoint and the GOES/STIX/user light curves. Saves PNG
 frames, an MP4, edge/centroid vector CSVs and a reusable motion cache.
 Images: Metis Level 2 (MSB) and EUI Level 2 from ESA SOAR through
 Multiwb_datamine.get_Metis_imgs / get_SolO_imgs; bins without public Level 2
@@ -226,8 +226,11 @@ from motion_frame_pipeline_V1 import make_frames_V1
 # legend_dark_label: Legend text for dark-region contours.
 #
 # Light curves
-# user_datacsv: LAT CSV with datetime and flux; optional columns specify flux errors, time
-#     errors and upper limits.
+# user_datacsv: user light-curve CSV (e.g. Fermi-LAT, radio): datetime, flux; optional flux
+#     errors, time errors and upper limits (lc_panel). Right axis of the light-curve panel
+#     (GOES is always on the left); '' or None: none.
+# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
 # goes_folder: Directory searched for trusted GOES pickle files covering the event and used
 #     to save fetched data.
 # goes_download: 1 fetches GOES through Multiwb_datamine on a cache miss. 0 requires
@@ -237,7 +240,7 @@ from motion_frame_pipeline_V1 import make_frames_V1
 # goes_csv: Explicit GOES CSV with datetime and flux columns, used when goes_pickle is blank.
 #     If both are blank, the code searches goes_folder.
 # STIX_folder: Solar Orbiter STIX quick-look light curve folder (Multiwb_datamine.get_STIX_LC;
-#     a CSV for sT-eT there is reused). Overplotted in red on its own axis. Blank = no STIX.
+#     a CSV for sT-eT there is reused). Drawn on its own right axis (GOES on the left). Blank = no STIX.
 # stix_band: STIX band drawn: '4-10 keV' (matches GOES XRS-B 1-8 A), '10-15 keV',
 #     '15-25 keV', '25-50 keV' or '50-84 keV'. Times are shifted to Earth light-arrival.
 #
@@ -384,6 +387,9 @@ show_velocity_vectors=1 # 1: draw edge and centroid velocity arrows and the spee
 
 #### Light curves ####
 user_datacsv='LAT_fluxLC.csv'
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'       # 'points' or 'line'
 goes_folder='GOES'
 goes_download=1
 goes_pickle=''
@@ -458,7 +464,7 @@ if __name__=='__main__':
 		detect_sigma=detect_sigma, detect_floor=detect_floor, detect_min_area=detect_min_area, region_span_rsun=region_span_rsun, base_region_span_rsun=base_region_span_rsun,
 		weak_bright_factor=weak_bright_factor, flow_support_radius_rsun=flow_support_radius_rsun, bright_contrast=bright_contrast,detect_smooth_px=detect_smooth_px,bright_contrast_snr=bool(bright_contrast_snr),region_min_width_rsun=float(region_min_width_rsun or 0.),region_max_aspect=None if region_max_aspect=='' else float(region_max_aspect), bright_min_area=bright_min_area,
 		arrow_min_area=arrow_min_area, edge_spacing=edge_spacing, support_radius=support_radius, min_support=min_support,
-		min_displacement=min_displacement, user_datacsv=user_datacsv, goes_folder=goes_folder, goes_download=goes_download,
+		min_displacement=min_displacement, user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style, goes_folder=goes_folder, goes_download=goes_download,
 		goes_pickle=goes_pickle, goes_csv=goes_csv, bright_border=bright_border, dark_border=dark_border,
 		new_border=new_border, border_width=border_width, arrow_length_pixels=arrow_length_pixels,
 		centroid_arrow_length_pixels=centroid_arrow_length_pixels, speed_bins=speed_bins, colorbar_style=colorbar_style, speed_limits=speed_limits, plot_style=plot_style,

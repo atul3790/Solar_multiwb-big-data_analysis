@@ -27,6 +27,7 @@ from functools import lru_cache
 from multiprocess import get_context
 import csv,json,copy,sys,warnings
 import numpy as np
+from lc_panel import get_stix,save_lightcurve_frames,LAT_LABEL,LAT_YLABEL
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -93,13 +94,16 @@ import solar_overlay_helper as oh
 # open_negative_color: Colour of negative-polarity open lines.
 #
 # Light curves
-# need_GOES: True adds the GOES and LAT lower panel.
-# flux_csv: Fermi-LAT CSV inside basedir, same format as the LASCO/STEREO overlay makers.
+# need_GOES: True adds the light-curve panel (GOES on the left axis).
+# user_datacsv: user light-curve CSV inside basedir (e.g. Fermi-LAT, radio): datetime, flux,
+#     optional errors/upper limits (lc_panel). Right axis of the lower panel; None: none.
 # goes_pickle: Optional cached GOES pickle; None uses goes_folder or downloads.
 # goes_folder: GOES cache folder: a pickle spanning sT-eT is reused; downloads are saved
 #     here.
-# flux_label: Legend label of the LAT curve.
-# flux_ylabel: y-axis label of the LAT curve.
+# user_label, user_ylabel: legend and right-axis labels of the user CSV curve.
+# user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
+#     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
 
 #################### INPUT #################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
@@ -140,11 +144,14 @@ open_positive_color='red'
 open_negative_color='cyan'
 ### Light curves ####
 need_GOES=True
-flux_csv='LAT_fluxLC.csv'           # Fermi-LAT CSV inside basedir, same format as LASCO/STEREO script
+user_datacsv='LAT_fluxLC.csv'       # user light-curve CSV inside basedir (Fermi-LAT, radio, ...); None: none
 goes_pickle=None                    # optional cached GOES pickle
 goes_folder='./GOES'                # Shared GOES cache: any pickle spanning sT-eT is reused; downloads saved here
-flux_label='LAT >100 MeV'
-flux_ylabel=r'LAT flux (ph cm$^{-2}$ s$^{-1}$)'
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'                # 'points' or 'line'
+stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
+stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
 ###########################################################################
 
 pfss_kwargs={'rss':rss,'nrho':nrho,'r_seed':r_seed,'n_lon':n_lon,'n_lat':n_lat}
@@ -352,95 +359,6 @@ def covering_goes(folder,start,end,tol_s=2.):
 	if best:print(f'GOES: reusing {best[2]}',flush=True)
 	return best[1] if best else None
 
-def save_lightcurve_frames(frames,goes,flux_csv,sT,eT,outdir,
-	figsize=(10,12),dpi=90,flux_label='LAT >100 MeV',
-	flux_ylabel=r'LAT flux (ph cm$^{-2}$ s$^{-1}$)'):
-	"""Combine overlay PNGs with GOES and optional UTC LAT flux/error CSV."""
-	start,end=pd.Timestamp(sT,tz='UTC'),pd.Timestamp(eT,tz='UTC')
-	folder=Path(outdir)
-	folder.mkdir(parents=True,exist_ok=True)
-	goes=goes.copy()
-	goes.index=pd.to_datetime(goes.index,utc=True)
-	goes=goes.sort_index().loc[start:end]
-	lat=None
-	if flux_csv is not None:
-		lat=pd.read_csv(flux_csv)
-		lat['datetime']=pd.to_datetime(lat['datetime'],utc=True)
-		lat=lat.loc[lat['datetime'].between(start,end)].sort_values('datetime')
-		if 'is_upper_limit' not in lat:
-			lat['is_upper_limit']=False
-		lat['is_upper_limit']=lat['is_upper_limit'].astype(str).str.lower().isin(['true','1'])
-		if lat.empty:raise ValueError('No LAT measurements inside the requested interval')
-		if not np.all(np.isfinite(lat['flux'])&(lat['flux']>0)):
-			raise ValueError('CSV flux must be finite and positive for the log axis')
-	if goes.empty and lat is None:raise ValueError('No GOES or LAT data in the event interval')
-	written=[]
-	for frame in frames:
-		stamp=pd.Timestamp(Path(frame).stem.removeprefix('overlay_').replace('_',' '),tz='UTC')
-		stamp=pd.to_datetime(stamp,format='%Y%m%d %H%M%S',utc=True)
-		fig=plt.figure(figsize=figsize,dpi=dpi)
-		try:
-			grid=fig.add_gridspec(2,1,height_ratios=[3,1.35],hspace=0.06)
-			image_ax=fig.add_subplot(grid[0])
-			image_ax.imshow(plt.imread(frame))
-			image_ax.axis('off')
-			ax=fig.add_subplot(grid[1])
-			gax=ax.twinx() if lat is not None and not goes.empty else ax
-			if not goes.empty:
-				gax.plot(goes.index,goes['flux'].where(goes['flux']>0),
-					color='orange',lw=1.3,label='GOES XRS-B')
-				gax.set_yscale('log')
-				gax.set_ylim(1e-7,1e-3)
-				gax.set_ylabel(r'GOES flux (W m$^{-2}$)',fontsize=17)
-				gax.tick_params(labelsize=14)
-			if lat is not None:
-				det=lat.loc[~lat['is_upper_limit']]
-				if not det.empty:
-					yerr=det[['flux_error_lower','flux_error_upper']].to_numpy().T if {
-						'flux_error_lower','flux_error_upper'}.issubset(det.columns) else det['flux_error'].to_numpy()
-					xerr=det['time_error_seconds'].to_numpy()/86400 if 'time_error_seconds' in det else None
-					ax.errorbar(mdates.date2num(det['datetime'].tolist()),det['flux'],yerr=yerr,xerr=xerr,
-						fmt='o',color='red',ms=5,capsize=3,lw=1,label=flux_label)
-				ul=lat.loc[lat['is_upper_limit']]
-				if not ul.empty:
-					ax.errorbar(mdates.date2num(ul['datetime'].tolist()),ul['flux'],yerr=0.3*ul['flux'],
-						xerr=ul['time_error_seconds'].to_numpy()/86400 if 'time_error_seconds' in ul else None,uplims=True,
-						fmt='v',color='blue',ms=5,capsize=3,lw=1,label='LAT upper limit')
-				ax.set_yscale('log')
-				w=lat[(lat['datetime']>=pd.Timestamp(sT,tz='UTC'))&(lat['datetime']<=pd.Timestamp(eT,tz='UTC'))]  # only points inside sT-eT set the axis
-				err=lambda side:w.get(f'flux_error_{side}',w.get('flux_error',0.))
-				lo,hi=(w['flux']-err('lower')).where(lambda x:x>0,w['flux']).min(),(w['flux']+err('upper')).max()
-				e10=lambda x:10**np.floor(np.log10(x))  # decade of x
-				if np.isfinite(lo) and np.isfinite(hi) and 0<lo<=hi:  # flux -+ error, rounded out to 1 or 5 x 10^n
-					m=hi/e10(hi);ax.set_ylim((5 if lo/e10(lo)>=5 else 1)*e10(lo),(1 if m<=1 else 5 if m<=5 else 10)*e10(hi))
-				else:ax.set_ylim(1e-8,1e-4)
-				ax.set_ylabel(flux_ylabel,fontsize=17)
-			ax.axvline(stamp,color='black',ls='--',lw=1.5)
-			ax.text(0.02,0.97,stamp.strftime('%Y-%m-%d %H:%M:%S UT'),
-				transform=ax.transAxes,ha='left',va='top',fontsize=12)
-			ax.set_xlim(start,end)
-			ax.xaxis.set_major_locator(mdates.HourLocator(byhour=[1,4,7,10,13,16,19,22]))
-			ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'))
-			date=start.strftime('%Y-%m-%d')
-			if start.date()!=end.date():
-				date+=' — '+end.strftime('%Y-%m-%d')
-			ax.set_xlabel('Time (UT) '+date,fontsize=17)
-			ax.tick_params(labelsize=14)
-			ax.grid(alpha=0.2)
-			handles,labels=ax.get_legend_handles_labels()
-			if gax is not ax:
-				h,l=gax.get_legend_handles_labels()
-				handles+=h
-				labels+=l
-			ax.legend(handles,labels,loc='upper right',fontsize=11)
-			fig.subplots_adjust(left=0.13,right=0.86,bottom=0.08,top=0.99)
-			path=folder/f'overlay_{stamp:%Y%m%d_%H%M%S}.png'
-			fig.savefig(path,dpi=dpi)
-			written.append(str(path))
-		finally:
-			plt.close(fig)
-	return written
-
 #################### DRIVER ################################################
 def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WISPR',
 	outdir='./PSP_WISPR_LAT_frames/WISPR',final_image_folder=None,download=True,
@@ -449,8 +367,8 @@ def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WI
 	shell_lw=0.6,observer_location=None,observer_latitude=None,observer_distance_au=None,
 	nproc=2,npix=1024,dpi=90,N_closed=100,closed_color='white',open_positive_color='red',
 	open_negative_color='cyan',need_GOES=True,flux_csv=None,goes_pickle=None,goes_folder=None,
-	flux_label='LAT >100 MeV',flux_ylabel=r'LAT flux (ph cm$^{-2}$ s$^{-1}$)'):
-	"""Render PSP/WISPR PFSS shell frames, optionally with GOES and LAT lower panels."""
+	flux_label=LAT_LABEL,flux_ylabel=LAT_YLABEL,user_style='points',stix=None):
+	"""Render PSP/WISPR PFSS shell frames, optionally with the GOES/STIX/user light-curve panel."""
 	detector=str(detector).upper()
 	if detector not in ('INNER','OUTER'):
 		raise ValueError("detector must be 'INNER' or 'OUTER'.")
@@ -580,18 +498,16 @@ def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WI
 			goes['flux']*=lc.units['xrsb'].to(u.W/u.m**2)
 			goes.to_pickle(goes_file)
 		final=Path(final_image_folder) if final_image_folder else root/'PNGs'/detector
-		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,
-			flux_label=flux_label,flux_ylabel=flux_ylabel)
+		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
 	except Exception as exc:
 		(root/'lightcurve_error.txt').write_text(str(exc)+'\n')
 		if flux_csv is not None:
-			warnings.warn(f'GOES/LAT panel preparation failed ({exc}); attempting LAT-only panels')
+			warnings.warn(f'GOES panel preparation failed ({exc}); attempting panels without GOES')
 			try:
 				blank=pd.DataFrame({'flux':pd.Series(dtype=float)},index=pd.DatetimeIndex([],tz='UTC'))
 				final=Path(final_image_folder) if final_image_folder else root/'PNGs'/detector
-				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,
-					flux_label=flux_label,flux_ylabel=flux_ylabel)
-			except Exception as lat_exc:warnings.warn(f'LAT-only panels failed: {lat_exc}')
+				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
+			except Exception as lat_exc:warnings.warn(f'Panels without GOES failed: {lat_exc}')
 		warnings.warn(f'Light-curve panels failed; upper-panel PNGs remain available: {exc}')
 		return pngs
 
@@ -610,12 +526,13 @@ if __name__=='__main__':
 		import importlib
 		sys.path.insert(0,str(Path(__file__).resolve().parent))
 		module=importlib.import_module(Path(__file__).stem)
+		stix=get_stix(sT,eT,stix_dir,stix_bands);flux_csv,flux_label,flux_ylabel=user_datacsv or None,user_label,user_ylabel
 		settings={key:globals()[key] for key in (
 			'sT','eT','dT','detector','img_folder','outdir','final_image_folder','download','need_pfss','pfss_dir',
 			'PFSS_dT','pfss_kwargs','shell_r','shell_grid_dlon','shell_grid_dlat','shell_color',
 			'shell_alpha','shell_lw','observer_location','observer_latitude','observer_distance_au',
 			'nproc','npix','dpi','N_closed','closed_color','open_positive_color','open_negative_color',
-			'need_GOES','flux_csv','goes_pickle','goes_folder','flux_label','flux_ylabel')}
+			'need_GOES','flux_csv','goes_pickle','goes_folder','flux_label','flux_ylabel','user_style','stix')}
 		paths=module.make_PSP_WISPR_overlay_frames(**settings)
 		print('Saved',len(paths),'PSP/WISPR PNG frames')
 	finally:

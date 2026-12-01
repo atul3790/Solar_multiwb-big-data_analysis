@@ -10,7 +10,7 @@ Same steps as motion_frame_pipeline.make_frames for STEREO, with two changes:
 HI1 sums are fetched through Multiwb_datamine.get_STEREO_imgs (route
 Level-1 -> Helioviewer -> Level-0.5), and the motion cache is the combined
 COR2+HI1 grid from combined_motion_inputs. One difference panel is drawn
-above the LAT/GOES light curves: diff_panel='base' or 'running'; 'both' builds
+above the GOES/STIX/user light curves: diff_panel='base' or 'running'; 'both' builds
 the cache once and renders the base and the running frames into separate
 folders (final_image_folder may then be a dict {'base': ..., 'running': ...}).
 """
@@ -58,7 +58,7 @@ def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_
 	folder=source(STEREO_root);folder.mkdir(parents=True,exist_ok=True)
 	model=source(pfss_dir)
 	if pfss_needed and model is None:raise ValueError('Set pfss_dir.')
-	if source(user_datacsv) is None or not source(user_datacsv).is_file():
+	if user_datacsv and not source(user_datacsv).is_file():
 		raise FileNotFoundError(f'Missing light-curve input: {source(user_datacsv)}')
 	goes_p,goes_c=source(goes_pickle),source(goes_csv)
 	if goes_p is None and goes_c is None:
@@ -131,7 +131,7 @@ def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_
 			EUVI_fold=disk_folder,pfss_dir=model,outdir=dest,
 			final_image_folder=frames,
 			SDO_instrument=None,SDO_product=None,EUVI_wave=EUVI_wave,SRS_file=source(SRS_file),
-			user_datacsv=source(user_datacsv),goes_pickle=goes_p,goes_csv_input=goes_c,
+			user_datacsv=source(user_datacsv) if user_datacsv else None,goes_pickle=goes_p,goes_csv_input=goes_c,
 			pfss_needed=pfss_needed,pfss_models=pfss_models,disk_max_minutes=disk_max_minutes,
 			spoke_pa=spoke_pa,spoke_halfwidth=0.,spoke_arrow_buffer_deg=0.,
 			max_gap_seconds=max_gap_seconds,**render)

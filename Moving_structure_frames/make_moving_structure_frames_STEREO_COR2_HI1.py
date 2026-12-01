@@ -1,4 +1,4 @@
-"""STEREO COR2 + HI1 moving structure frames (one difference panel + LAT/GOES).
+"""STEREO COR2 + HI1 moving structure frames (one difference panel + GOES/STIX/user light curves).
 
 Same products as make_moving_structure_frames_STEREO.py (contours, edge and
 centroid velocity arrows, PFSS, EUVI disk, light curves, CSVs, MP4), but the
@@ -240,8 +240,11 @@ from combined_frame_pipeline import make_combined_frames
 #     bar; 0 shows contours only (same layout). Flow and vector CSVs are still saved.
 #
 # Light curves
-# user_datacsv: LAT CSV with datetime and flux; optional columns specify flux errors, time
-#     errors and upper limits.
+# user_datacsv: user light-curve CSV (e.g. Fermi-LAT, radio): datetime, flux; optional flux
+#     errors, time errors and upper limits (lc_panel). Right axis of the light-curve panel
+#     (GOES is always on the left); '' or None: none.
+# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
 # goes_folder: Directory searched for trusted GOES pickle files covering the event and used
 #     to save fetched data.
 # goes_download: 1 fetches GOES through Multiwb_datamine on a cache miss. 0 requires
@@ -411,6 +414,9 @@ show_velocity_vectors=1 # 1: draw edge and centroid velocity arrows and the spee
 
 #### Light curves ####
 user_datacsv='LAT_fluxLC.csv'
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'       # 'points' or 'line'
 goes_folder='GOES'
 goes_download=1
 goes_pickle=''
@@ -466,7 +472,7 @@ if __name__=='__main__':
 		pfss_needed=pfss_needed,pfss_dir=pfss_dir,gong_cache=gong_cache,PFSS_dT=PFSS_dT,
 		rss=rss,nrho=nrho,r_seed=r_seed,n_lon=n_lon,n_lat=n_lat,
 		noise_model=noise_model,ring_step_rsun=ring_step_rsun,ring_strength=ring_strength,hi_flow_clean=bool(hi_flow_clean),reuse_cache=blank(reuse_cache),flow_input=flow_input,
-		user_datacsv=user_datacsv,goes_folder=goes_folder,goes_download=goes_download,
+		user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,goes_folder=goes_folder,goes_download=goes_download,
 		goes_pickle=blank(goes_pickle),goes_csv=blank(goes_csv),outdir=outdir,final_image_folder=final_image_folder,
 		# Settings passed straight to track_coronagraph_flows.render_frames
 		focus_AR=focus_AR,NOAA_number=NOAA_number,AR_time=AR_time or sT,SRS_file=blank(SRS_file),

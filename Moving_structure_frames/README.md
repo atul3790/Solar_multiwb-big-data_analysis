@@ -1,13 +1,13 @@
 # Moving_structure_frames
 
-Frame and movie makers for following coronal mass ejections and other moving structures through white-light coronagraph and heliospheric-imager data, with projected PFSS magnetic field lines and Fermi-LAT / GOES light curves in a lower panel.
+Frame and movie makers for following coronal mass ejections and other moving structures through white-light coronagraph and heliospheric-imager data, with projected PFSS magnetic field lines and a light-curve panel below: GOES always, plus optional STIX and a user-supplied curve (e.g. Fermi-LAT, radio).
 
 Two families of runnable scripts share one set of modules:
 
 - **Moving-structure (flow) frames** detect connected bright and dark structures in base-difference and running-difference images, measure their in-plane drift with TV-L1 optical flow, and draw contour and centroid drift arrows. The result is a diagnostic movie of how structures form, flow out and merge.
 - **Overlay frames** come in two kinds:
-  - PFSS overlays: difference images from LASCO, STEREO or PSP/WISPR with PFSS field lines projected from that spacecraft's viewpoint, plus LAT/GOES light curves.
-  - Coronagraph + EUV overlays: a coronagraph with an EUV image filling its occulter, beside a full-disk or magnified EUV panel. Below them is a STIX + GOES panel covering the whole window, with a line marking each frame's time. The pairs are Solar Orbiter Metis + EUI, SOHO/LASCO + SDO/AIA and STEREO COR2 + EUVI.
+  - PFSS overlays: difference images from LASCO, STEREO or PSP/WISPR with PFSS field lines projected from that spacecraft's viewpoint, plus the light-curve panel.
+  - Coronagraph + EUV overlays: a coronagraph with an EUV image filling its occulter, beside a full-disk or magnified EUV panel. Below them is the light-curve panel covering the whole window, with a line marking each frame's time. The pairs are Solar Orbiter Metis + EUI, SOHO/LASCO + SDO/AIA and STEREO COR2 + EUVI.
 
 The drift arrows are an image-plane proxy for pattern speed. Projection effects and detection uncertainties remain, and they are not plasma velocities.
 
@@ -75,16 +75,16 @@ Edit only the INPUT block of a script, then run it with `python script.py` or `%
 
 | Script | What it makes |
 |---|---|
-| `make_moving_structure_frames_LASCO.py` | LASCO C2 or C3 flow frames: base and running difference panels, bright/dark contours, edge and centroid drift arrows, PFSS, an SDO disk image (HMI or AIA) and LAT/GOES curves. C2 can also run on the CDAW PNGs (`use_CDAW_pngs=1`). |
+| `make_moving_structure_frames_LASCO.py` | LASCO C2 or C3 flow frames: base and running difference panels, bright/dark contours, edge and centroid drift arrows, PFSS, an SDO disk image (HMI or AIA) and the light-curve panel. C2 can also run on the CDAW PNGs (`use_CDAW_pngs=1`). |
 | `make_moving_structure_frames_STEREO.py` | Same for STEREO COR1 or COR2, with an EUVI disk image and PFSS projected from STEREO's viewpoint |
-| `make_moving_structure_frames_SolO.py` | Same for Solar Orbiter Metis (VL total or polarized brightness, or UV Lyman-alpha), with an EUI disk image and PFSS projected from Solar Orbiter's viewpoint. The light-curve panel adds the STIX 4–10 keV quick-look curve in red (own axis, 1-min means, Earth light-arrival time) next to GOES (`STIX_folder`, `stix_band`; `Multiwb_datamine.get_STIX_LC`). Metis and EUI Level 2 come from ESA SOAR; bins without public Level 2 use low-latency LL02 quick-looks (a separate family, never mixed). |
+| `make_moving_structure_frames_SolO.py` | Same for Solar Orbiter Metis (VL total or polarized brightness, or UV Lyman-alpha), with an EUI disk image and PFSS projected from Solar Orbiter's viewpoint. The light-curve panel adds the STIX 4–10 keV quick-look curve on a right axis (1-min means, Earth light-arrival time; `STIX_folder`, `stix_band`). The LASCO and STEREO flow makers have the same option (off by default). Metis and EUI Level 2 come from ESA SOAR; bins without public Level 2 use low-latency LL02 quick-looks (a separate family, never mixed). |
 | `make_moving_structure_frames_STEREO_COR2_HI1.py` | COR2 and HI1 joined on one helioprojective grid from STEREO-A, following structures out to about 90 R☉. Draws one panel (`diff_panel='base'` or `'running'`); `'both'` builds the cache once and saves the base and running frames in two folders (`<output_tag>_bdiff`, `<output_tag>_rdiff`). |
 | `flow_input_comparison.py` | Compares the flow of two caches built with different `flow_input` (quality fraction, speed, angle difference, time since base); CSV and PNG |
-| `make_LASCO_overlay_frames.py` | LASCO difference images with HMI/AIA disk, global and AR-focused PFSS lines, and LAT/GOES panels |
-| `make_STEREO_overlay_frames.py` | STEREO COR1/COR2 difference images with EUVI disk and observer-projected PFSS, plus LAT/GOES panels |
-| `make_PSP_WISPR_overlay_frames.py` | PSP/WISPR field of view with a PFSS spherical-shell wireframe and projected field lines, plus LAT/GOES panels |
+| `make_LASCO_overlay_frames.py` | LASCO difference images with HMI/AIA disk, global and AR-focused PFSS lines, and the light-curve panel |
+| `make_STEREO_overlay_frames.py` | STEREO COR1/COR2 difference images with EUVI disk and observer-projected PFSS, plus the light-curve panel |
+| `make_PSP_WISPR_overlay_frames.py` | PSP/WISPR field of view with a PFSS spherical-shell wireframe and projected field lines, plus the light-curve panel |
 | `make_SolO_overlay_frames.py` | Solar Orbiter Metis tB with the EUI image filling the occulter, a magnified EUI panel and a STIX (`stix_bands`) + GOES panel over the whole window with a line at each frame, all in Earth light-arrival UT. Axes in solar radii; Metis and EUI aligned by helioprojective angle. Metis/EUI/STIX from ESA SOAR. `metis_mode` (panel a) and `eui_mode` (panel b) are each `'rdiff'` (running difference), `'bdiff'` (base difference at `base_time`) or `'intensity'`; `zoom_box=[x0,x1,y0,y1]` (R☉) sets panel (b) to a chosen box, e.g. around active regions, and `zoom_track=1` moves that box with solar differential rotation. |
-| `make_AIA_LASCO_overlay_frames.py` | SOHO/LASCO C2 (or C3) frames with an SDO/AIA full-disk image inside the occulter, a full-disk AIA panel and the same STIX + GOES panel. `panels` lists (panel a, panel b) display pairs, one movie each; each panel is `'rdiff'` (running difference), `'bdiff'` (base difference at `base_time`) or `'intensity'` (folders `<outdir>_<a>` or `<outdir>_<a>-<b>`). AIA images are JSOC synoptic files (1k, 2-min cadence) fetched for each LASCO time; AIA angles are scaled by the solar-radius ratio so the SDO limb lies on the SOHO limb. |
+| `make_AIA_LASCO_overlay_frames.py` | SOHO/LASCO C2 (or C3) frames with an SDO/AIA full-disk image inside the occulter, a full-disk AIA panel and the same light-curve panel. `panels` lists (panel a, panel b) display pairs, one movie each; each panel is `'rdiff'` (running difference), `'bdiff'` (base difference at `base_time`) or `'intensity'` (folders `<outdir>_<a>` or `<outdir>_<a>-<b>`). AIA images are JSOC synoptic files (1k, 2-min cadence) fetched for each LASCO time; AIA angles are scaled by the solar-radius ratio so the SDO limb lies on the SOHO limb. |
 | `make_STEREO_EUVI_overlay_frames.py` | The same frames for STEREO COR2 with EUVI (`euvi_wave`) inside the occulter and as the full-disk panel, using `make_AIA_LASCO_overlay_frames.make_frames` (names, colormap and titles from the FITS headers). Only full-resolution COR2 images are used, blanked inside `occ_rsun` (occulter and diffraction ring); EUVI is fetched with `get_STEREO_imgs` and matched within `euvi_maxdt`. Same `panels` and `base_time` options. |
 
 ## How a flow run works
@@ -132,12 +132,13 @@ Steps 1–3 build the motion cache, which is slow (downloads, alignment and flow
 | `single_noise_model.py` | Puts single-instrument differences in noise-sigma units, optionally divided by a radial noise profile. Reversible, with the state kept in the cache. | `apply_noise_model`, `noise_scale`, `ring_noise_profile` |
 | `prepare_sources.py` | Fills missing image bins through Solar_data_mining. Converts Helioviewer JP2s to FITS where science FITS are missing. Builds UTC-anchored PFSS snapshots. Solar Orbiter Metis/EUI through `get_Metis_imgs`/`get_SolO_imgs` (no Helioviewer route). | `fill_coronagraph`, `fill_disk`, `ensure_hv_coronagraph`, `ensure_hv_disk`, `prepare_pfss`, `stereo_root`, `solo_root` |
 | `goes_cache.py` | Finds a cached GOES pickle covering the window, or downloads one | `resolve_goes_pickle`, `covering_pickle` |
+| `lc_panel.py` | The light-curve panel used by every maker: GOES XRS-B on the left log axis; STIX bands and/or a user CSV each on a right log axis (the second offset outward); GOES alone when neither is given or available. STIX is skipped with a warning when SOAR has no data (before 2020); the user curve is skipped when the CSV has no rows in sT–eT. | `draw_lc`, `get_stix`, `read_user_csv`, `save_lightcurve_frames` |
 
 ### Rendering
 
 | Module | Role | Main functions |
 |---|---|---|
-| `track_coronagraph_flows.py` | Draws each frame: difference panel(s), contours, edge and centroid drift arrows coloured by speed, PFSS and AR lines, disk underlay, LAT/GOES curves. One speed colour axis for all frames (continuous or discrete, automatic from the fastest vector or user-set). Axes in solar radii; LASCO ticks are symmetric values inside the field. Writes the CSVs and MP4. | `render_frames`, `write_mp4`, `speed_colour_axis`, `auto_speed_bins` |
+| `track_coronagraph_flows.py` | Draws each frame: difference panel(s), contours, edge and centroid drift arrows coloured by speed, PFSS and AR lines, disk underlay, light-curve panel (`lc_panel.draw_lc`). One speed colour axis for all frames (continuous or discrete, automatic from the fastest vector or user-set). Axes in solar radii; LASCO ticks are symmetric values inside the field. Writes the CSVs and MP4. | `render_frames`, `write_mp4`, `speed_colour_axis`, `auto_speed_bins` |
 | `puddle_analysis.py` | Signed full-field detection of bright and dark regions above a robust noise threshold, plus transport diagnostics | `detect_signed`, `usable_grid`, `outward_support`, `association` |
 | `edge_motion.py` | Samples the flow field along bright/dark contours and at region centroids | `sample_edge_motion`, `sample_centroid_motion`, `contour_pixels` |
 | `pfss_projection.py` | Selects AR closed loops and open lines. Loops can be rooted in the AR rectangle by one footpoint (long loops kept) or by both. `ar_rooted_lines` does tracing, caching and selection in one call for the overlay makers. | `select_ar_closed`, `select_ar_open`, `ar_rooted_lines` |
@@ -145,7 +146,7 @@ Steps 1–3 build the motion cache, which is slow (downloads, alignment and flow
 | `solar_disk_layer.py` | Nearest EUVI, EUI or SDO image, reprojected into the coronagraph grid as a disk underlay | `disk_layer`, `nearest_disk`, `disk_inventory` |
 | `noaa_region.py` | Looks up a NOAA active region's position in the daily SRS reports, downloading them if missing | `find_NOAA_location` |
 
-The three PFSS overlay makers (`make_LASCO_overlay_frames`, `make_STEREO_overlay_frames`, `make_PSP_WISPR_overlay_frames`) are self-contained scripts. They hold their own helpers (image cache scans, observer geometry, AR tracing, light-curve panels) and use `solar_overlay` and `solar_overlay_helper` from Solar_data_mining for PFSS and image compositing. The three coronagraph + EUV makers are importable modules; they are described in the next section.
+The three PFSS overlay makers (`make_LASCO_overlay_frames`, `make_STEREO_overlay_frames`, `make_PSP_WISPR_overlay_frames`) are self-contained scripts. They hold their own helpers (image cache scans, observer geometry, AR tracing), take the light-curve panel from `lc_panel`, and use `solar_overlay` and `solar_overlay_helper` from Solar_data_mining for PFSS and image compositing. The three coronagraph + EUV makers are importable modules; they are described in the next section.
 
 ## Coronagraph + EUV overlay makers: functions
 
@@ -154,7 +155,7 @@ These three scripts share one design:
 - Every image is resampled onto a north-up helioprojective grid seen from the coronagraph's spacecraft, aligned by helioprojective angle (no 3-D reprojection between exposure times, which would blank off-disk pixels). Axes are Solar X/Y in solar radii.
 - Panels (a) and (b) can each be a running difference (`'rdiff'`), a base difference at `base_time` (`'bdiff'`) or `'intensity'`.
 - Grey limits are set by the `diff_clip` percentile of |difference| over all frames, so the contrast is the same in every frame.
-- The STIX + GOES panel is in Earth light-arrival UT. Each frame's time is shifted from the spacecraft to Earth by light travel time before its line is drawn.
+- The light-curve panel is in Earth light-arrival UT. Each frame's time is shifted from the spacecraft to Earth by light travel time before its line is drawn.
 
 Importing any of them only defines the INPUT values and functions, so the functions can be used in your own scripts.
 
@@ -169,7 +170,7 @@ Importing any of them only defines the INPUT values and functions, so the functi
 | `to_grid(m,hdr)` | Samples Map `m` on header `hdr` by helioprojective angle; NaN outside `m`. |
 | `extent_rsun(meta,rsun_arcsec)` | `imshow` extent (x0, x1, y0, y1) in solar radii for a north-up header. |
 | `hgs_grid(ax,frame,rsun_arcsec,step=15)` | Draws a Stonyhurst grid (visible hemisphere) in solar radii on `ax`. |
-| `light_curves(sT,eT,stix_dir,stix_bands,goes_folder)` | `(stix, goes)` DataFrames in Earth light-arrival UT: STIX 1-min means of `stix_bands` (reuses `STIX_QL_<sT>-<eT>.csv`, else `Multiwb_datamine.get_STIX_LC`) and GOES XRS-B (`goes_cache.resolve_goes_pickle`). |
+| `light_curves(sT,eT,stix_dir,stix_bands,goes_folder,`<br>`user_datacsv=None,user_label=...,user_ylabel=...,`<br>`user_style='points')` | `(stix, goes, user)` in Earth light-arrival UT: STIX 1-min means of `stix_bands` (`lc_panel.get_stix`; None if not wanted or no data), GOES XRS-B (`goes_cache.resolve_goes_pickle`) and the user CSV rows (`lc_panel.read_user_csv`; None if not given). |
 | `make_frames(mfiles,efiles,outdir,npix=1000,`<br>`diff_clip=99.,zoom_rsun=1.6,eui_mode='intensity',`<br>`lc=None,lc_window=None,zoom_box=None,`<br>`zoom_track=False,metis_mode='rdiff',base=0)` | Writes one PNG per Metis image and returns the paths. (a) Metis with EUI intensity inside the occulter; (b) EUI magnified to ±`zoom_rsun` or to `zoom_box=[x0,x1,y0,y1]` (R☉), which with `zoom_track=True` follows solar differential rotation from the first frame; (c) the `lc` light curves over `lc_window`. `base` is the index of the base image for `'bdiff'`. |
 
 Run as a script, it writes `<outdir>_<metis_mode>-<eui_mode>/Metis_EUI_*.png` and an MP4 (name ends in `_zoombox` or `_zoomtrack` when a box is used).
@@ -220,6 +221,8 @@ These are the less obvious ones; the guide above each INPUT block documents ever
 | `download` | 1 fills missing images and PFSS snapshots. 0 uses only what is on disk. |
 | `need_LASCO_calib`, `helioviewer` | Image source for the flow runs (one source per run, never mixed). Order: Level-1, then Helioviewer and Level-0.5 (Helioviewer first with `need_LASCO_calib=True` and for STEREO; Level-0.5 first with `need_LASCO_calib=False`). The first source with event frames, a predecessor and a base that covers more than half of the cadence slots is used; otherwise the one covering most slots. `helioviewer=0` never fetches, converts or uses Helioviewer images, even if they are on disk. Helioviewer images are 8-bit display products (255 levels, bright parts clipped), so science FITS give better region finding. |
 | `use_CDAW_pngs` | LASCO C2 only. 1 builds the cache from the CDAW PNGs (saved in `<LASCO_imgfolder>/CDAW`) instead of FITS: regions from CDAW's running differences, flow and base differences from its intensity composites. Values are display units (the running differences have ~11 grey levels), so speeds are approximate; `npix` is fixed at the PNG grid (512). |
+| `user_datacsv`, `user_label`, `user_ylabel`, `user_style` | Optional user light curve on a right axis of the light-curve panel (every maker): CSV with `datetime`, `flux` and optional `flux_error` or `flux_error_lower`/`_upper`, `is_upper_limit`, `time_error_seconds`. `user_style='points'` draws error bars and upper-limit arrows; `'line'` suits dense series such as radio. `None` or `''`: no user curve. |
+| `stix_bands` / `STIX_folder`, `stix_band` | STIX quick-look bands on another right axis (overlay makers: `stix_bands`, list or None; flow makers: `STIX_folder` + one `stix_band`). With both STIX and a user curve, the second right axis is offset outward. GOES is always on the left. |
 | `reuse_cache` | `''` builds a new motion cache. `'latest'` or a cache path redraws only. |
 | `noise_model`, `ring_strength`, `ring_step_rsun` | Differences in sigma units (`'ring'`, `'global'`) or input units (`'none'`, LASCO/STEREO only). With `'ring'`, faint outer structures are detected as readily as bright inner ones. |
 | `detect_sigma`, `detect_floor`, `bright_contrast` | Detection threshold, in sigma when a noise model is used |
@@ -282,4 +285,4 @@ python make_moving_structure_frames_STEREO_COR2_HI1.py
 - **COR2 + HI1 has no `flow_bin`**: its flow runs on the grid pixels (~0.1 R☉ at `npix=1024`).
 - **Solar Orbiter Metis** science data are public only at Level 2 (MSB), released with a long delay (complete to mid-2025 as of Nov 2026). L0/L1 and the Metis calibration pipeline are not public; bins without Level 2 use SOAR low-latency LL02 images (preliminary, "not for scientific analysis"), kept as their own family. The Metis field in solar radii scales with Solar Orbiter's distance (about 5–11 R☉ at 0.85 AU), so `r_inner`/`r_outer` default to the header field. There is no Helioviewer route for Solar Orbiter. Use `flow_input='base_difference'` (the SolO launcher default): on 2025-05-30 intensity input gave under 30 km/s for the NW CME, base-difference input 50–350 km/s, still limited by the 30-min Metis cadence. Metis MSB images are stored in the cache in units of 10⁻¹² MSB, because `flow` floors its feature scale at one input unit (LASCO Level-1 MSB input would hit the same floor).
 - **PSP/WISPR** data are public only after a delay. The WISPR maker stops with "No usable WISPR images" until they are released.
-- **Light curves:** the LAT light curve is supplied by the user (`user_datacsv`). GOES XRS-B is fetched automatically. STIX quick-look curves come from ESA SOAR (`Multiwb_datamine.get_STIX_LC`); they are disk-integrated counts, not background-subtracted, and are shifted to Earth light-arrival time to line up with GOES.
+- **Light curves:** GOES XRS-B is fetched automatically and always drawn on the left axis. The user curve (`user_datacsv`, e.g. Fermi-LAT or radio) is supplied by the user. STIX quick-look curves come from ESA SOAR (`Multiwb_datamine.get_STIX_LC`); they are disk-integrated counts, not background-subtracted, and are shifted to Earth light-arrival time to line up with GOES.

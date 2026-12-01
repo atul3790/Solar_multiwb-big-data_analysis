@@ -1,11 +1,11 @@
 """SOHO/LASCO C2 frames with an SDO/AIA full-disk image inside the occulter, a full-disk AIA panel
-and a STIX + GOES panel, plus an MP4 per (panel a, panel b) display pair.
+and a light-curve panel (GOES; STIX and/or a user CSV), plus an MP4 per (panel a, panel b) display pair.
 
 Each frame, left (a): LASCO image with the AIA image nearest in time filling the occulter;
 right (b): the AIA full disk (+-disk_rsun). Each panel is chosen separately (panels) as running
-difference, base difference (base_time) or intensity (log LASCO, asinh AIA); bottom (c, lc_panel=1): STIX quick-look
-bands (stix_bands; Multiwb_datamine.get_STIX_LC, already shifted to Earth) and GOES XRS-B
-(goes_cache.resolve_goes_pickle) over the whole window, with a dotted line at the frame time
+difference, base difference (base_time) or intensity (log LASCO, asinh AIA); bottom (c, lc_panel=1, lc_panel.draw_lc): GOES XRS-B
+(goes_cache.resolve_goes_pickle) on the left axis, STIX quick-look bands (stix_bands, already shifted
+to Earth) and/or a user CSV (user_datacsv) on right axes, over the whole window, with a dotted line at the frame time
 shifted from SOHO to Earth light arrival (seconds, kept for consistency with the SolO maker).
 Each (panel a, panel b) pair in panels makes one movie folder.
 Images are aligned by helioprojective angle like make_SolO_overlay_frames; AIA angles are
@@ -21,6 +21,7 @@ Importable: fits_times, get_aia_synoptic, load_cor, load_disk, to_grid, make_fra
 hgs_grid and light_curves come from make_SolO_overlay_frames).
 """
 import os,glob,warnings
+from lc_panel import draw_lc
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -57,10 +58,16 @@ from track_coronagraph_flows import write_mp4
 # npix       : panel (a) grid size; half-width is the farthest LASCO pixel.
 # diff_clip  : percentile setting the grey limits (|difference|, or intensity 100-p..p for log).
 # disk_rsun  : half-width of the full-disk AIA panel (b), solar radii.
-# lc_panel   : 1 adds the STIX + GOES panel; 0 omits it.
+# lc_panel   : 1 adds the light-curve panel: GOES on the left axis, STIX and/or the user CSV on
+#              right axes (offset when both); 0 omits it.
 # stix_dir   : STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused).
-# stix_bands : STIX bands, from '4-10 keV','10-15 keV','15-25 keV','25-50 keV','50-84 keV'.
+# stix_bands : STIX bands, from '4-10 keV','10-15 keV','15-25 keV','25-50 keV','50-84 keV'. None: no STIX.
 # goes_folder: GOES pickle cache (plot_goes_derivative); downloaded if no file covers sT-eT.
+# user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
+#              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
+#              time_error_seconds. None: no user curve.
+# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
 ########### INPUT ###########################################################
 basedir='/path/to/event_folder'
 outdir='LASCO_AIA_frames/C2_AIA94'
@@ -78,6 +85,10 @@ lc_panel=1
 stix_dir='SolO/STIX'
 stix_bands=['4-10 keV','15-25 keV','25-50 keV']
 goes_folder='GOES'
+user_datacsv=None
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'
 #############################################################################
 
 
@@ -134,7 +145,7 @@ def make_frames(lfiles,afiles,outdir,a_mode='rdiff',b_mode='rdiff',base=0,npix=1
 	lfiles: time-sorted LASCO FITS; afiles: matching AIA FITS or None (same length).
 	a_mode (LASCO panel a) and b_mode (AIA panel b): 'rdiff' = minus the previous image,
 	'bdiff' = minus the base image lfiles[base] (AIA: afiles[base]), 'intensity' = log LASCO /
-	asinh AIA. The AIA inside the occulter is always intensity. lc: (stix, goes) from
+	asinh AIA. The AIA inside the occulter is always intensity. lc: (stix, goes, user) from
 	light_curves for panel (c) over lc_window. inner_r: radius [R_sun] of the disk image shown
 	inside the occulter; occ_rsun: if set, coronagraph pixels inside this radius [R_sun]
 	(occulter, diffraction ring) are blanked. Instrument names, colormap and titles come from the FITS headers, so
@@ -211,21 +222,11 @@ def make_frames(lfiles,afiles,outdir,a_mode='rdiff',b_mode='rdiff',base=0,npix=1
 		else:bx.set_title('(b) no AIA image',fontsize=fs['title'])
 		style(bx)
 		fig.suptitle((f'{cur.observatory} {det} + {aw}' if dobs==str(cur.observatory) else f'{cur.observatory}/{det} + {dobs}/{aw}').replace('STEREO A','STEREO-A')+f'  ·  {t.isot[:10]}',fontsize=fs['sup'])
-		if lc:  # STIX (left) + GOES (right) for the whole window; line at this frame (Earth arrival)
-			stix,goes=lc;lx=fig.add_subplot(gs[1,:]);rx=lx.twinx()
-			for b,col in zip(stix.columns,['#2a78d6','#1baf7a','#6250d6','#e87ba4','#008300']):
-				lx.plot(stix.index,stix[b].where(stix[b]>0),color=col,lw=1.3,label=f'STIX {b}')
-			rx.plot(goes.index,goes.flux.where(goes.flux>0),color='orange',lw=1.5,label='GOES 1–8 Å')
-			lx.axvline((t+(get_earth(t).radius-cur.dsun)/c_light).to_datetime(),color='k',ls=':',lw=1.4)
-			lx.set_yscale('log');rx.set_yscale('log')
-			lx.set_xlim(pd.Timestamp(lc_window[0]),pd.Timestamp(lc_window[1]))
-			lx.set_ylabel('STIX (counts s$^{-1}$)',fontsize=fs['label']);rx.set_ylabel('GOES (W m$^{-2}$)',fontsize=fs['label'])
+		if lc:  # GOES (left axis), STIX and/or user CSV (right axes) for the whole window; line at this frame (Earth arrival)
+			lx=fig.add_subplot(gs[1,:])
+			draw_lc(lx,lc[1],lc[0],lc[2],lc_window,(t+(get_earth(t).radius-cur.dsun)/c_light).to_datetime(),fs['label'],fs['tick'],'above',fs['legend'])
 			lx.set_xlabel(f'Time (UT, Earth light-arrival) on {lc_window[0][:10]}',fontsize=fs['label'])
-			for a in (lx,rx):a.tick_params(labelsize=fs['tick'])
-			lx.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'));lx.grid(alpha=.2)
 			lx.text(.01,.95,'(c)',transform=lx.transAxes,va='top',fontsize=fs['title'])
-			h1,l1=lx.get_legend_handles_labels();h2,l2=rx.get_legend_handles_labels()
-			lx.legend(h1+h2,l1+l2,loc='upper center',bbox_to_anchor=(.5,1.22),fontsize=fs['legend'],ncol=len(l1)+1,frameon=False)
 		p=os.path.join(outdir,f'{Path(outdir).name}_{t.strftime("%Y%m%d_%H%M%S")}.png')
 		fig.savefig(p,dpi=110,bbox_inches='tight');plt.close(fig)
 		paths.append(p)
@@ -239,7 +240,7 @@ if __name__=='__main__':
 		lrows=fits_times(lasco_dir,sT,eT);lfiles=[p for t,p in lrows]
 		afiles=get_aia_synoptic([t for t,p in lrows],aia_wave,aia_dir)
 		print(f'{len(lfiles)} LASCO images; {sum(a is not None for a in afiles)} with a synoptic AIA {aia_wave} image (<=1 min)')
-		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder) if lc_panel else None
+		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style) if lc_panel else None
 		base=0 if base_time is None else int(np.argmin([abs((t-Time(base_time)).to_value(u.s)) for t,p in lrows]))
 		for pa,pb in panels:
 			out=f'{outdir}_{pa}'+('' if pa==pb else f'-{pb}')

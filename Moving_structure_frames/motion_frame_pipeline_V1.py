@@ -35,8 +35,12 @@ EUI disk from EUVI_fold=<root>/<product> with EUVI_wave 174/304. Downloads go
 through get_Metis_imgs/get_SolO_imgs; no Helioviewer route. r_inner/r_outer None
 use the Metis header field (INN_FOV/OUT_FOV) with a 5%/3% margin.
 STIX_folder: folder for Multiwb_datamine.get_STIX_LC (CSV reused when present);
-its stix_band light curve is overplotted in red with GOES. None: no STIX.
+its stix_band light curve goes on a right axis of the light-curve panel (lc_panel), GOES
+on the left. None (or no STIX data, e.g. before 2020): no STIX.
+user_datacsv (None: none), user_label, user_ylabel, user_style ('points' or 'line'): the
+user light curve (e.g. Fermi-LAT, radio) on another right axis.
 """
+from lc_panel import get_stix,LAT_LABEL,LAT_YLABEL
 from pathlib import Path
 import tempfile,json
 import sunpy.map
@@ -72,7 +76,8 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 	SDO_instrument=None, SDO_product=None, SDO_dT=None, spacecraft=None,
 	instrument=None, STEREO_imgfolder=None, polar=None, EUVI_fold=None,
 	EUVI_wave=None, EUVI_dT=None, detect_smooth_px=1.5, bright_contrast_snr=False,
-	region_min_width_rsun=0., region_max_aspect=None, AR_loop_reach_deg=None, flow_input='intensity', flow_bin='auto', colorbar_style='discrete', speed_limits='auto', use_CDAW_pngs=False, STIX_folder=None, stix_band='4-10 keV'):
+	region_min_width_rsun=0., region_max_aspect=None, AR_loop_reach_deg=None, flow_input='intensity', flow_bin='auto', colorbar_style='discrete', speed_limits='auto', use_CDAW_pngs=False, STIX_folder=None, stix_band='4-10 keV',
+	user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points'):
 	"""Prepare and render one event using settings from its launcher (V1 options in the module docstring)."""
 	check_flow_input(flow_input)
 	if flow_bin!='auto' and int(flow_bin)<1:raise ValueError("flow_bin must be 'auto' or a positive integer.")
@@ -95,8 +100,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 	folder=source(LASCO_imgfolder if mode=='LASCO' else STEREO_imgfolder)
 	model=source(pfss_dir)
 	if pfss_needed and model is None:raise ValueError('Set pfss_dir.')
-	for p in (source(user_datacsv),):
-		if p is None or not p.is_file():raise FileNotFoundError(f'Missing light-curve input: {p}')
+	if user_datacsv and not source(user_datacsv).is_file():raise FileNotFoundError(f'Missing light-curve input: {source(user_datacsv)}')
 	goes_p,goes_c=source(goes_pickle),source(goes_csv)
 	if goes_p is None and goes_c is None:
 		goes_p=resolve_goes_pickle(source(goes_folder),sT,eT,goes_download)
@@ -165,12 +169,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 				dict(rss=rss,nrho=nrho,r_seed=r_seed,n_lon=n_lon,n_lat=n_lat))
 		if not pfss_models and not any((p.parent/'metadata.json').is_file() for p in model.rglob('field_lines.npz')):
 			raise FileNotFoundError(f'No saved PFSS model in {model}.')
-	stix_csv=None
-	if STIX_folder:  # STIX quick-look light curve (Earth light-arrival time), red overplot with GOES
-		import Multiwb_datamine as dm
-		tag=lambda x:Time(x).strftime('%Y%m%dT%H%M%S')
-		stix_csv=source(STIX_folder)/f'STIX_QL_{tag(sT)}-{tag(eT)}.csv'
-		if not stix_csv.is_file():stix_csv=dm.get_STIX_LC(sT,eT,outdir=source(STIX_folder))[1]
+	stix=get_stix(sT,eT,source(STIX_folder),stix_band) if STIX_folder else None  # Earth light-arrival time; None before 2020
 	frames=source(final_image_folder) if final_image_folder else dest/'frames'
 	render_frames(motion_cache,
 		panel_keys=panels,
@@ -203,7 +202,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 		AR_openB_col=AR_openB_col,
 		closed_field_color=closed_field_color,
 		pfss_linewidth=pfss_linewidth, plot_style=plot_style,
-		user_datacsv=source(user_datacsv),
+		user_datacsv=source(user_datacsv) if user_datacsv else None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,
 		goes_pickle=goes_p,
 		goes_csv_input=goes_c,
 		edge_spacing=edge_spacing,
@@ -249,8 +248,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 		detect_floor=detect_floor,
 		max_gap_seconds=max_gap_seconds,
 		dpi=dpi,
-		stix_csv=stix_csv,
-		stix_band=stix_band)
+		stix=stix)
 	record_flow_input(frames,flow_input,resolve_flow_bin(motion_cache,flow_bin))
 	return motion_cache
 

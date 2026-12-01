@@ -1,12 +1,12 @@
-"""Solar Orbiter overlay frames: Metis running difference with EUI inside the occulter, a magnified EUI panel and STIX/GOES light curves, plus a movie.
+"""Solar Orbiter overlay frames: Metis running difference with EUI inside the occulter, a magnified EUI panel and GOES/STIX/user light curves, plus a movie.
 
 Each frame, left: Metis VL total brightness outside the Metis occulter, and the EUI Full Sun
 Imager intensity image nearest in time filling the region inside it; right: that EUI image
 magnified (+-zoom_rsun, or a zoom_box that can follow solar rotation) to show the source
 region. Each panel is chosen separately (metis_mode, eui_mode) as running difference, base
 difference (base_time) or intensity.
-Lower panel (lc_panel=1): STIX quick-look bands (stix_bands; Multiwb_datamine.get_STIX_LC)
-and GOES XRS-B (goes_cache.resolve_goes_pickle) for the whole window, all in Earth
+Lower panel (lc_panel=1, lc_panel.draw_lc): GOES XRS-B (goes_cache.resolve_goes_pickle) on the
+left axis; STIX quick-look bands (stix_bands) and/or a user CSV (user_datacsv) on right axes; for the whole window, all in Earth
 light-arrival UT; a dotted line marks each frame, its Metis time shifted from Solar
 Orbiter to Earth by (Earth-Sun - SolO-Sun distance)/c. Both are
 reprojected onto one north-up helioprojective grid seen from Solar Orbiter at the
@@ -24,6 +24,7 @@ Importable: metis_files, load_metis, get_eui, frame_grid, to_grid, extent_rsun, 
 light_curves, make_frames.
 """
 import os,glob,warnings
+from lc_panel import get_stix,read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -69,11 +70,17 @@ from track_coronagraph_flows import write_mp4
 #              matched to the same Metis pair (rdiff) or base image (bdiff).
 # base_time  : UTC of the base image for 'bdiff' (nearest Metis image; EUI matched to it);
 #              None = first Metis image in sT-eT.
-# lc_panel   : 1 adds the STIX + GOES light-curve panel below the images; 0 omits it.
+# lc_panel   : 1 adds the light-curve panel: GOES on the left axis, STIX and/or the user CSV on
+#              right axes (offset when both); 0 omits it.
 # stix_dir   : STIX quick-look folder (Multiwb_datamine.get_STIX_LC; CSV for sT-eT reused).
 # stix_bands : STIX bands to draw, from '4-10 keV', '10-15 keV', '15-25 keV', '25-50 keV',
-#              '50-84 keV' (4-10 keV is the band of GOES XRS-B 1-8 A). 1-min means.
+#              '50-84 keV' (4-10 keV is the band of GOES XRS-B 1-8 A). 1-min means. None: no STIX.
 # goes_folder: GOES pickle cache (plot_goes_derivative); downloaded if no file covers sT-eT.
+# user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
+#              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
+#              time_error_seconds. None: no user curve.
+# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
 ########### INPUT ###########################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 outdir='SolO/Metis_EUI_frames'
@@ -95,6 +102,10 @@ lc_panel=1
 stix_dir='SolO/STIX'
 stix_bands=['4-10 keV','15-25 keV','25-50 keV']
 goes_folder='GOES'
+user_datacsv=None
+user_label='LAT >100 MeV'
+user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_style='points'
 #############################################################################
 
 
@@ -152,20 +163,15 @@ def hgs_grid(ax,frame,rsun_arcsec,step=15):
 			v=c.is_visible()
 			ax.plot(np.where(v,c.Tx.to_value(u.arcsec),np.nan)/rsun_arcsec,np.where(v,c.Ty.to_value(u.arcsec),np.nan)/rsun_arcsec,color='w',lw=.5,alpha=.3)
 
-def light_curves(sT,eT,stix_dir,stix_bands,goes_folder):
-	"""(STIX 1-min means of stix_bands, GOES XRS-B) DataFrames for sT-eT, both in Earth light-arrival UT."""
-	from Multiwb_datamine import get_STIX_LC
+def light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv=None,user_label=LAT_LABEL,user_ylabel=LAT_YLABEL,user_style='points'):
+	"""(stix, goes, user) for the light-curve panel over sT-eT, Earth light-arrival UT:
+	STIX 1-min means of stix_bands (lc_panel.get_stix; None if stix_bands is None or SOAR has
+	no data, e.g. before 2020), GOES XRS-B DataFrame, user CSV rows (lc_panel.read_user_csv;
+	None if user_datacsv is None or has no rows in sT-eT)."""
 	from goes_cache import resolve_goes_pickle
-	tag=lambda t:Time(t).strftime('%Y%m%dT%H%M%S')
-	csv=Path(stix_dir)/f'STIX_QL_{tag(sT)}-{tag(eT)}.csv'
-	stix=pd.read_csv(csv) if csv.is_file() else get_STIX_LC(sT,eT,outdir=stix_dir)[0]
-	stix['datetime']=pd.to_datetime(stix['datetime'],utc=True,format='mixed')
-	bad=[b for b in stix_bands if b not in stix]
-	if bad:raise ValueError(f'Unknown STIX band(s) {bad}; use {[k for k in stix if "keV" in k]}.')
-	stix=stix.set_index('datetime')[list(stix_bands)].resample('1min').mean()
 	with open(resolve_goes_pickle(goes_folder,sT,eT),'rb') as f:g=pickle.load(f)
 	goes=pd.DataFrame(dict(flux=np.asarray(g['Flux'],float)),index=pd.to_datetime(g['Time'],utc=True))
-	return stix,goes
+	return get_stix(sT,eT,stix_dir,stix_bands),goes,read_user_csv(user_datacsv,sT,eT,user_label,user_ylabel,user_style)
 
 LABEL={'rdiff':'running diff.','bdiff':'base diff.'}
 
@@ -177,7 +183,7 @@ def make_frames(mfiles,efiles,outdir,npix=1000,diff_clip=99.,zoom_rsun=1.6,eui_m
 	metis_mode (panel a) and eui_mode (panel b): 'rdiff' = minus the previous image, 'bdiff' =
 	minus the base image mfiles[base] (EUI: efiles[base]), 'intensity' (Metis log grey, EUI asinh).
 	Difference grey limits are +-the diff_clip percentile of |difference| over all frames.
-	lc: (stix, goes) from light_curves for a lower panel over lc_window=(sT,eT); None omits it.
+	lc: (stix, goes, user) from light_curves for a lower panel over lc_window=(sT,eT); None omits it.
 	zoom_box: [x0,x1,y0,y1] in solar radii for the magnified panel instead of +-zoom_rsun.
 	zoom_track: move the zoom_box centre with solar differential rotation from the first frame.
 	"""
@@ -260,22 +266,11 @@ def make_frames(mfiles,efiles,outdir,npix=1000,diff_clip=99.,zoom_rsun=1.6,eui_m
 		o=diff.observer_coordinate
 		fig.suptitle(f'Solar Orbiter {t.isot[:10]}  ·  Stonyhurst lon {o.lon.to_value(u.deg):+.0f}°, lat {o.lat.to_value(u.deg):+.0f}°, '
 			f'{diff.dsun.to_value(u.AU):.2f} AU',fontsize=fs['sup'])
-		if lc:  # STIX (left axis) + GOES (right axis) for the whole window; line at this frame
-			stix,goes=lc;lx=fig.add_subplot(gs[1,:]);rx=lx.twinx()
-			for b,col in zip(stix.columns,['#2a78d6','#1baf7a','#6250d6','#e87ba4','#008300']):
-				lx.plot(stix.index,stix[b].where(stix[b]>0),color=col,lw=1.3,label=f'STIX {b}')
-			rx.plot(goes.index,goes.flux.where(goes.flux>0),color='orange',lw=1.5,label='GOES 1–8 Å')
+		if lc:  # GOES (left axis), STIX and/or user CSV (right axes) for the whole window; line at this frame
 			te=(t+(get_earth(t).radius-diff.dsun)/c_light).to_datetime()  # Metis time -> Earth light-arrival
-			lx.axvline(te,color='k',ls=':',lw=1.4)
-			lx.set_yscale('log');rx.set_yscale('log')
-			lx.set_xlim(pd.Timestamp(lc_window[0]),pd.Timestamp(lc_window[1]))
-			lx.set_ylabel('STIX (counts s$^{-1}$)',fontsize=fs['label']);rx.set_ylabel('GOES (W m$^{-2}$)',fontsize=fs['label'])
+			lx=fig.add_subplot(gs[1,:]);draw_lc(lx,lc[1],lc[0],lc[2],lc_window,te,fs['label'],fs['tick'],'above',fs['legend'])
 			lx.set_xlabel(f'Time (UT, Earth light-arrival) on {lc_window[0][:10]}',fontsize=fs['label'])
-			for a in (lx,rx):a.tick_params(labelsize=fs['tick'])
-			lx.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M'));lx.grid(alpha=.2)
 			lx.text(.01,.95,'(c)',transform=lx.transAxes,va='top',fontsize=fs['title'])
-			h1,l1=lx.get_legend_handles_labels();h2,l2=rx.get_legend_handles_labels()
-			lx.legend(h1+h2,l1+l2,loc='upper center',bbox_to_anchor=(.5,1.22),fontsize=fs['legend'],ncol=len(l1)+1,frameon=False)
 		p=os.path.join(outdir,f'Metis_EUI_{metis_mode}-{eui_mode}_{t.strftime("%Y%m%d_%H%M%S")}.png')
 		fig.savefig(p,dpi=110,bbox_inches='tight');plt.close(fig)
 		paths.append(p)
@@ -292,7 +287,7 @@ if __name__=='__main__':
 		print(f'{sum(e is not None for e in efiles)} frames have an EUI image within {eui_maxdt} s')
 		out=f'{outdir}_{metis_mode}-{eui_mode}'
 		base=0 if base_time is None else int(np.argmin([abs((dh._hdr_time(p)-Time(base_time)).to_value(u.s)) for p in mfiles]))
-		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder) if lc_panel else None
+		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style) if lc_panel else None
 		paths=make_frames(mfiles,efiles,out,npix,diff_clip,zoom_rsun,eui_mode,lc,(sT,eT),zoom_box,bool(zoom_track),metis_mode,base)
 		print(f'{len(paths)} frames in {out}')
 		mp4=Path(out)/(f'Metis_tB{metis_mode}_EUI'+eui_product.split('fsi')[1][:3]+eui_mode+('_zoomtrack' if zoom_box and zoom_track else '_zoombox' if zoom_box else '')+'.mp4')
