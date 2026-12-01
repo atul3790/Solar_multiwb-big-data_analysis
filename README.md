@@ -15,4 +15,4 @@ See the README inside each folder for installation and usage. When a sub-project
 
 - Atul Mohan — project lead, coding, implementation, and analysis
 - ChatGPT (GPT-5) — AI-coding assistant
-- Claude (Anthropic) — AI-assisted troubleshooting, GitHub repository restructuring, and documentation
+- Claude (Anthropic) — AI-assisted troubleshooting, GitHub repository handling, and documentation
