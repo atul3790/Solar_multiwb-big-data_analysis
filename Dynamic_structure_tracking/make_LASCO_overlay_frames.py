@@ -129,7 +129,7 @@ import Multiwb_datamine as dm
 # npix: Image resampled to npix x npix before drawing (display resolution only).
 # dpi: Output PNG dots per inch.
 #
-# Plot labels and sizes (points), as in the moving-structure frames
+# Plot labels and sizes (points), as in the dynamic-structure tracking frames
 # pfss_linewidth: Line width in points for all PFSS lines.
 # xlabel: x-axis label (Matplotlib mathtext allowed).
 # ylabel: y-axis label.
@@ -207,7 +207,7 @@ max_image_dt=600                     # Maximum image offset from target, seconds
 reference_lookback=3600              # Pre-sT predecessor search window, seconds
 npix=1024
 dpi=90
-#### Plot labels and sizes (points), as in the moving-structure frames ####
+#### Plot labels and sizes (points), as in the dynamic-structure tracking frames ####
 pfss_linewidth=1.5 # Width in points for all PFSS lines.
 xlabel=r'Solar X ($R_\odot$)'
 ylabel=r'Solar Y ($R_\odot$)'
@@ -450,7 +450,7 @@ def _nice_edge(v,reach=3.):
 	return v
 
 def _rsun_axes(ax,tmap,style):
-	"""Pixel axes ticked in solar radii, as in the moving-structure frames.
+	"""Pixel axes ticked in solar radii, as in the dynamic-structure tracking frames.
 
 	Limits are symmetric: the smaller half-width, extended to a round radius (multiple of 10, else 5, within 3 Rsun);
 	minor ticks mark the multiples of 5 Rsun between major ticks.

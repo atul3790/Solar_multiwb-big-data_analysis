@@ -1,13 +1,14 @@
-"""STEREO COR1/COR2 moving-structure frames: contours, edge and centroid flow arrows, PFSS, disk and GOES/STIX/user light curves.
+"""LASCO C2/C3 dynamic-structure tracking frames: contours, edge and centroid flow arrows, PFSS, disk and GOES/STIX/user light curves.
 
 Detects bright and dark structures in quiet-base and running difference images
 (in noise-sigma units with a ring noise profile), tracks their apparent motion
 with TV-L1 optical flow, and draws them with projected PFSS field lines, an
 optional disk image and the GOES/STIX/user light curves. Saves PNG frames, an MP4,
 edge/centroid vector CSVs and a reusable motion cache (reuse_cache redraws only).
-Image source: one product family per run (never mixed), the first of Level-1,
-Helioviewer, Level-0.5 covering more than half of the slots; helioviewer=0 excludes
-Helioviewer (rule in the guide below).
+Image source: one product family per run (never mixed). need_LASCO_calib=True prefers
+Level-1, False prefers Level-0.5; Helioviewer is the fallback only with helioviewer=1
+(rule in the guide below). use_CDAW_pngs=1 (C2 only) builds the cache from the CDAW
+running-difference and intensity PNGs instead of FITS (cdaw_inputs.py).
 Edit only the INPUT block. Uses motion_frame_pipeline_V1.make_frames_V1.
 """
 from pathlib import Path
@@ -21,25 +22,27 @@ from motion_frame_pipeline_V1 import make_frames_V1
 #     are resolved here, regardless of where Python starts.
 # sT: Start of the requested UTC event window, as YYYY-MM-DDThh:mm:ss.
 # eT: End of the requested UTC event window. Use a time later than sT.
-# spacecraft_choice: 1 = A; 2 = B.
-#     spacecraft.
-# instrument_choice: 1 = COR1; 2 = COR2.
-# coronagraph_imgfolder: Folder searched for STEREO coronagraph FITS and used for missing-image
-#     retrieval.
-# polar: COR1 polarizer angle in degrees (0, 120 or 240); ignored for COR2.
-# EUVI_fold: Root of the EUVI image database. Set blank to omit the disk overlay.
-# EUVI_wave: EUVI channel in angstroms: 171, 195, 284 or 304.
+# LASCO_choice: 1 = C2; 2 = C3.
+# LASCO_imgfolder: Blank uses LASCO/C2 or LASCO/C3. Otherwise enter the folder searched for intensity FITS and used for
+#     missing-image retrieval.
+# need_LASCO_calib: Source preference. True: Level-1 if it covers more than half of the
+#     cadence slots, else Helioviewer (if helioviewer=1), else Level-0.5. False: Level-0.5
+#     first, then Helioviewer (if helioviewer=1). Sources are never mixed; if none covers
+#     more than half, the one covering most slots is used. Files are not recalibrated.
+# SDO_fold: Root of the SDO image database. Set blank to omit the solar disk overlay.
+# SDO_instrument_choice: 1 = HMI; 2 = AIA.
+# SDO_product: For HMI, choose magnetogram, continuum or dopplergram; for AIA, specify a
+#     wavelength in angstroms, e.g. 193.
 # download: 1 allows filling missing image bins and building missing scheduled PFSS
 #     snapshots. GOES retrieval is controlled separately.
-# helioviewer: 1 allows Helioviewer COR1/COR2 images. Order: Level-1, then Helioviewer, then
-#     Level-0.5; the first that covers more than half of the cadence slots is used (sources
-#     are never mixed). 0 never fetches, converts or uses Helioviewer images, even if they
-#     are already on disk.
+# helioviewer: 1 allows Helioviewer images: fetched as a fallback and used when the
+#     preferred science level covers no more than half of the cadence slots. 0 never
+#     fetches, converts or uses them, even if they are already on disk.
 #
 # Sampling and frame pairing
 # dT: Target coronagraph sampling in seconds. Actual exposure times are retained; 600
 #     requests one sample per 10 minutes.
-# EUVI_dT: Target cadence in seconds for filling gaps in the EUVI cache. It does not set the
+# SDO_dT: Target cadence in seconds for filling gaps in the SDO cache. It does not set the
 #     coronagraph frame rate.
 # PFSS_dT: Spacing between UTC-anchored PFSS snapshots, in hours. blank uses the saved model
 #     nearest the event midpoint.
@@ -145,6 +148,12 @@ from motion_frame_pipeline_V1 import make_frames_V1
 #     pixel size and the frame spacing so a 1500 km/s structure moves ~10 flow
 #     pixels per frame (C2 at npix=512: 6; C3: 1; COR2 at 15 min: 3). An integer
 #     overrides it; 1 = grid pixels (the earlier behaviour).
+# use_CDAW_pngs: C2 only. 1 builds the cache from the CDAW PNGs
+#     (cdaw.gsfc.nasa.gov/images/soho/lasco/YYYY/MM/DD/), downloaded into
+#     <LASCO_imgfolder>/CDAW, instead of FITS: regions from CDAW's running differences
+#     (*_lasc2rdf.png), flow and base differences from its intensity composites
+#     (*_lasc2aia193.png). Display units and ~11 grey levels, so speeds are approximate;
+#     npix and the FITS route settings are ignored. 0 uses the FITS route.
 # reuse_cache: blank builds a new V1 motion cache. 'latest' (newest V1 cache in
 #     outdir/motion_cache) or a cache folder redraws only: no downloads, alignment
 #     or flow; that cache's noise_model is switched (reversibly). Fast for tuning
@@ -183,21 +192,28 @@ from motion_frame_pipeline_V1 import make_frames_V1
 #     such as HI1 artefacts. '' = no limit (COR2+HI1 uses 6).
 # weak_bright_factor: Fraction of the normal threshold and contrast used for weak bright
 #     candidates near supported flow. Smaller values admit fainter candidates.
-# flow_support_radius_rsun: Neighbourhood radius in solar radii for considering weak bright
+# flow_support_radius_rsun: Neighborhood radius in solar radii for considering weak bright
 #     candidates near supported flow.
 #
 # Motion arrows
 # arrow_min_area: Minimum component area in analysis pixels to receive motion arrows.
 # edge_spacing: Minimum separation in analysis pixels between plotted edge arrows.
-# support_radius: Neighbourhood radius in pixels for collecting valid flow samples near an
-#     edge.
+# support_radius: Neighborhood radius in pixels for collecting valid flow samples near an
+#     edge. The separate min_displacement setting controls the minimum shift.
 # min_support: Minimum number of valid flow samples needed to draw an edge arrow.
-# min_displacement: Minimum measured displacement in analysis pixels over the actual
-#     exposure pair.
-# centroid_arrow_length_pixels: Drawn length at a region centroid; 0 disables these arrows.
-#     Bright centroid arrows are solid and dark centroid arrows are dotted.
+#	e.g: min_support=5; Around a candidate point on the edge, at least 5 nearby pixels 
+#   must have usable optical-flow estimates. With fewer than 5, the code skips that arrow.
+# min_displacement: Minimum measured displacement in analysis pixels. The estimated shift
+#    between the two exposures must be at least 0.1 pixel on the analysis grid.
+#    Optical flow can estimate shifts smaller than one pixel. 
+#    Raising this setting hides arrows for very small shifts.
 # arrow_length_pixels: Fixed drawn contour arrow length in analysis pixels. Direction comes from
-#     flow; speed is encoded by colour.
+#     flow; speed is encoded by colour. Every arrow that passes those checks is drawn 
+#     arrow_length_pixels long. Change this to make arrows easier to see. The arrowhead shows 
+#     direction, and the colour shows estimated speed.
+# centroid_arrow_length_pixels: Drawn length at each accepted region centroid.
+#     Bright arrows are solid; dark arrows are dotted. Set 0 to disable them.
+#     Uses the same speed colours as the contour arrows.
 # colorbar_style: 'continuous' colour bar over speed_limits, or 'discrete' bands from
 #     speed_bins. One colour axis for all panels and frames.
 # speed_limits: continuous only. 'auto' = 0 to the fastest edge or centroid vector in
@@ -269,18 +285,18 @@ from motion_frame_pipeline_V1 import make_frames_V1
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 sT='YYYY-MM-DDThh:mm:ss'  # Event start, UTC
 eT='YYYY-MM-DDThh:mm:ss'  # Event end, UTC
-spacecraft_choice=1
-instrument_choice=2
-coronagraph_imgfolder='STEREO/STEREO_A/COR2'
-polar=0
-EUVI_fold='STEREO/STEREO_A/EUVI'
-EUVI_wave=195
+LASCO_choice=2 # LASCO_choice: 1 = C2; 2 = C3.
+LASCO_imgfolder='LASCO/C3' # Blank follows LASCO_choice: LASCO/C3 for choice 2.
+need_LASCO_calib=True
+SDO_fold='SDO'
+SDO_instrument_choice=1
+SDO_product='magnetogram'
 download=1
 helioviewer=1
 
 #### Sampling and frame pairing ####
 dT=600
-EUVI_dT=7200
+SDO_dT=7200
 PFSS_dT=6.
 save_PFSS_maps=True     # PFSS maps at the sT-eT midpoint in basedir (PFSS_*.png), on the disk image or a blank Stonyhurst-grid disk: True/'both', 'full' (full Sun only), 'AR' (AR only), False (skip, no redraw)
 disk_max_minutes=120.
@@ -302,7 +318,7 @@ n_lat=18
 #### NOAA active region ####
 focus_AR=1
 NOAA_number=None  # Set the NOAA active-region number (e.g. 11402) when focus_AR is on
-AR_time=sT
+AR_time=sT # Blank uses sT.
 SRS_file='NOAA_SRS'  # NOAA SRS reports folder shared by all launchers and overlay makers; downloads saved here
 AR_lookup_max_age=36
 ar_half_lon=12.          # AR rectangle half-width in longitude, deg
@@ -325,10 +341,10 @@ AR_openB_col='magenta'
 #### Image grid and instrument masks ####
 npix=512
 r_inner=''
-r_outer=14
-spoke_pa=217.
-spoke_halfwidth=6.
-spoke_arrow_buffer_deg=5.
+r_outer=28
+spoke_pa=0. # C3 pylon centre (0 = north, 90 = west); measure it for your date, e.g. on a Helioviewer C3 image
+spoke_halfwidth=0. # Half-width of the masked pylon sector, deg (about 6 for C3 once spoke_pa is set); 0 = no mask
+spoke_arrow_buffer_deg=5. # Suppress arrows within ±11° total.
 mask_buffer_px=5
 
 #### V1 image processing ####
@@ -338,6 +354,7 @@ ring_strength=.7        # 1 = full local-noise units; 0 = global
 reuse_cache=''          # '' new cache; 'latest' or a V1 cache folder to redraw only
 flow_input='intensity'  # TV-L1 input: 'intensity' or 'base_difference'
 flow_bin='auto'         # TV-L1 pixel blocks: 'auto' (from pixel size and cadence) or an integer, 1 = grid pixels
+use_CDAW_pngs=0         # 1: C2 from the CDAW running-difference + intensity PNGs instead of FITS (C2 only)
 diff_panel='both'       # 'both', 'base' or 'running'
 display_stretch='asinh' # 'asinh' or 'linear'
 display_soft=1.         # asinh linear range, sigma
@@ -390,11 +407,11 @@ legend_bright_label='Bright region'
 legend_dark_label='Dark region'
 
 #### Arrow lengths ####
-arrow_length_pixels=20.
-centroid_arrow_length_pixels=46.
+arrow_length_pixels=20. # Contour arrows.
+centroid_arrow_length_pixels=46. # Longer centroid arrows.
 colorbar_style='continuous' # Speed colour bar: 'continuous' or 'discrete'
 speed_limits='auto'      # continuous: 'auto' (0 to the fastest vector in sT-eT, rounded up) or 'vmin,vmax' in km/s, e.g. '0,1000'
-speed_bins='auto'        # discrete: 'auto' (bands 0,50,100,200,...,5000 up to the fastest vector) or km/s boundaries, e.g. '0,50,100,200,300,400,500,600,800'
+speed_bins='auto'        # discrete: 'auto' (bands 0,50,100,200,...,5000 up to the fastest vector) or km/s boundaries, e.g. '0,50,100,200,300,400,500,600,800,1000'
 show_velocity_vectors=1 # 1: draw edge and centroid velocity arrows and the speed colour bar; 0: contours only (vectors still saved in the CSVs)
 
 #### Light curves ####
@@ -419,7 +436,7 @@ dark_border='#ff9300'
 new_border='white'
 border_width=1.65
 dpi=90
-outdir='STEREO_LAT_frames'
+outdir='LASCO_LAT_frames'
 output_tag=''  # Optional suffix for the output folder name
 
 #############################################################################
@@ -429,7 +446,7 @@ if __name__=='__main__':
 	if _unset:raise ValueError('Set these in the INPUT block first: '+', '.join(_unset))
 	if save_PFSS_maps:  # AR + full-Sun PFSS maps at the sT-eT midpoint, saved in basedir
 		import solar_overlay as _so;from astropy.time import Time as _T
-		try:_so.pfss_context_maps((_T(sT)+(_T(eT)-_T(sT))/2).isot,'STEREO-'+{1:'A',2:'B'}.get(spacecraft_choice,'A'),'EUVI' if EUVI_fold else None,EUVI_wave,img_folder=EUVI_fold.split('/STEREO_')[0] if EUVI_fold else None,basedir=basedir,pfss_dir=pfss_dir,rss=rss,nrho=nrho,r_seed=r_seed,n_lon=n_lon,n_lat=n_lat,PFSS_dT=PFSS_dT or 6.,gong_cache=gong_cache,SRS_folder=SRS_file,closed_field_color=closed_field_color,NOAA_number=NOAA_number if focus_AR else None,ar_half_lon=ar_half_lon,ar_half_lat=ar_half_lat,AR_seed_spacing_deg=AR_seed_spacing_deg,trace_longARrooted_loops=bool(trace_longARrooted_loops),AR_r_seed=AR_r_seed,n_closed=n_closed,n_AR_open=None if n_AR_open in ('',None) or n_AR_open!=n_AR_open else int(n_AR_open),n_global_closed=n_global_closed,AR_closedB_col=AR_closedB_col,AR_openB_col=AR_openB_col,maps='both' if save_PFSS_maps is True else save_PFSS_maps,max_image_dt=float(disk_max_minutes or 60)*60,AR_loop_reach_deg=None if AR_loop_reach_deg=='' else float(AR_loop_reach_deg))
+		try:_so.pfss_context_maps((_T(sT)+(_T(eT)-_T(sT))/2).isot,'SDO',{1:'HMI',2:'AIA'}.get(SDO_instrument_choice) if SDO_fold else None,SDO_product,img_folder=SDO_fold or None,basedir=basedir,pfss_dir=pfss_dir,rss=rss,nrho=nrho,r_seed=r_seed,n_lon=n_lon,n_lat=n_lat,PFSS_dT=PFSS_dT or 6.,gong_cache=gong_cache,SRS_folder=SRS_file,closed_field_color=closed_field_color,NOAA_number=NOAA_number if focus_AR else None,ar_half_lon=ar_half_lon,ar_half_lat=ar_half_lat,AR_seed_spacing_deg=AR_seed_spacing_deg,trace_longARrooted_loops=bool(trace_longARrooted_loops),AR_r_seed=AR_r_seed,n_closed=n_closed,n_AR_open=None if n_AR_open in ('',None) or n_AR_open!=n_AR_open else int(n_AR_open),n_global_closed=n_global_closed,AR_closedB_col=AR_closedB_col,AR_openB_col=AR_openB_col,maps='both' if save_PFSS_maps is True else save_PFSS_maps,max_image_dt=float(disk_max_minutes or 60)*60,AR_loop_reach_deg=None if AR_loop_reach_deg=='' else float(AR_loop_reach_deg))
 		except Exception as exc:print('PFSS maps not saved:',exc)
 	plot_style=dict(
 		xlabel=xlabel,
@@ -453,11 +470,12 @@ if __name__=='__main__':
 		colorbar_label_size=colorbar_label_size,
 		colorbar_tick_size=colorbar_tick_size,
 		legend_labels=(legend_bright_label,legend_dark_label))
-	spacecraft={1:'A',2:'B'}.get(spacecraft_choice)
-	if spacecraft is None:raise ValueError('Invalid spacecraft_choice.')
-	instrument={1:'COR1',2:'COR2'}.get(instrument_choice)
-	if instrument is None:raise ValueError('Invalid instrument_choice.')
-	final_image_folder=Path(outdir)/(f'pfss_stereo{spacecraft}_{instrument}_motion_EUVI{EUVI_wave}_LC'+(f'_{output_tag}' if output_tag else ''))
+	LASCO={1:'C2',2:'C3'}.get(LASCO_choice)
+	if LASCO is None:raise ValueError('Invalid LASCO_choice.')
+	SDO_instrument={1:'HMI',2:'AIA'}.get(SDO_instrument_choice)
+	if SDO_instrument is None:raise ValueError('Invalid SDO_instrument_choice.')
+	LASCO_imgfolder=LASCO_imgfolder or str(Path('LASCO')/LASCO)
+	final_image_folder=Path(outdir)/(f'pfss_las{LASCO}_motion_{SDO_instrument}_LC'+(f'_{output_tag}' if output_tag else ''))
 	speed_bins='auto' if str(speed_bins).strip().lower()=='auto' else [float(value) for value in speed_bins.split(',')]
 	speed_limits='auto' if str(speed_limits).strip().lower()=='auto' else [float(v) for v in speed_limits.split(',')]
 	AR_time=AR_time or sT
@@ -468,11 +486,11 @@ if __name__=='__main__':
 	goes_pickle=None if goes_pickle=='' else goes_pickle
 	goes_csv=None if goes_csv=='' else goes_csv
 	blank=lambda v:None if v=='' else v
-	make_frames_V1('STEREO',
+	make_frames_V1('LASCO',
 		sT=sT, eT=eT, dT=dT, base_diff_DT=base_diff_DT,
 		max_image_dt=max_image_dt, reference_lookback=reference_lookback, max_gap_seconds=max_gap_seconds, input_folder=basedir,
-		spacecraft=spacecraft, instrument=instrument, STEREO_imgfolder=coronagraph_imgfolder, polar=polar,
-		EUVI_fold=EUVI_fold, EUVI_wave=EUVI_wave, EUVI_dT=EUVI_dT, disk_max_minutes=disk_max_minutes,
+		LASCO=LASCO, LASCO_imgfolder=LASCO_imgfolder, need_LASCO_calib=need_LASCO_calib, SDO_fold=SDO_fold,
+		SDO_instrument=SDO_instrument, SDO_product=SDO_product, SDO_dT=SDO_dT, disk_max_minutes=disk_max_minutes,
 		download=download, helioviewer=helioviewer, pfss_needed=pfss_needed, pfss_dir=pfss_dir,
 		gong_cache=gong_cache, PFSS_dT=PFSS_dT, rss=rss, nrho=nrho,
 		r_seed=r_seed, n_lon=n_lon, n_lat=n_lat, focus_AR=focus_AR,
@@ -491,6 +509,6 @@ if __name__=='__main__':
 		centroid_arrow_length_pixels=centroid_arrow_length_pixels, speed_bins=speed_bins, colorbar_style=colorbar_style, speed_limits=speed_limits, plot_style=plot_style,
 		dpi=dpi, outdir=outdir, final_image_folder=final_image_folder,
 		noise_model=noise_model, ring_step_rsun=ring_step_rsun, ring_strength=ring_strength,
-		reuse_cache=blank(reuse_cache), flow_input=flow_input, flow_bin=flow_bin, diff_panel=diff_panel, display_stretch=display_stretch,
+		reuse_cache=blank(reuse_cache), flow_input=flow_input, flow_bin=flow_bin, use_CDAW_pngs=bool(use_CDAW_pngs), diff_panel=diff_panel, display_stretch=display_stretch,
 		display_soft=display_soft, display_limit=display_limit, display_smooth_px=display_smooth_px,
 		show_vectors=bool(show_velocity_vectors))

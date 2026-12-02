@@ -1,6 +1,6 @@
-"""STEREO COR2 + HI1 moving structure frames (one difference panel + GOES/STIX/user light curves).
+"""STEREO COR2 + HI1 dynamic-structure tracking frames (one difference panel + GOES/STIX/user light curves).
 
-Same products as make_moving_structure_frames_STEREO.py (contours, edge and
+Same products as track_dynamic_structures_STEREO.py (contours, edge and
 centroid velocity arrows, PFSS, EUVI disk, light curves, CSVs, MP4), but the
 flow field is COR2 joined with HI1 on one helioprojective grid, and only one
 difference panel is drawn (diff_panel='base' or 'running'). diff_panel='both' builds the

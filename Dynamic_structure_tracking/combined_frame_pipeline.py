@@ -1,4 +1,4 @@
-"""STEREO COR2 + HI1 moving-structure frames: download, combined cache, render.
+"""STEREO COR2 + HI1 dynamic-structure tracking frames: download, combined cache, render.
 
 flow_input 'intensity' (default) or 'base_difference' selects the TV-L1 input
 (see combined_motion_inputs). A reused cache must have been built (or

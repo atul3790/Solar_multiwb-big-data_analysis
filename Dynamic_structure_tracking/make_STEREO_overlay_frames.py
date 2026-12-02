@@ -140,7 +140,7 @@ from pfss_projection import ar_rooted_lines  # shared AR selection with the flow
 # n_global_closed: Number of global closed PFSS loops drawn.
 # closed_color: Colour of global closed PFSS lines.
 #
-# Plot labels and sizes (points), as in the moving-structure frames
+# Plot labels and sizes (points), as in the dynamic-structure tracking frames
 # pfss_linewidth: Line width in points for all PFSS lines.
 # xlabel: x-axis label (Matplotlib mathtext allowed).
 # ylabel: y-axis label.
@@ -230,7 +230,7 @@ dpi=90
 n_open=30                # Max global open PFSS traces drawn, evenly spread (as in the flow frames); '' draws all
 n_global_closed=20       # Global closed PFSS loops drawn
 closed_color='white'
-#### Plot labels and sizes (points), as in the moving-structure frames ####
+#### Plot labels and sizes (points), as in the dynamic-structure tracking frames ####
 pfss_linewidth=1.5 # Width in points for all PFSS lines.
 xlabel=r'Solar X ($R_\odot$)'
 ylabel=r'Solar Y ($R_\odot$)'
@@ -407,7 +407,7 @@ def _nice_edge(v,reach=3.):
 	return v
 
 def _rsun_axes(ax,tmap,style):
-	"""Pixel axes ticked in solar radii, as in the moving-structure frames.
+	"""Pixel axes ticked in solar radii, as in the dynamic-structure tracking frames.
 
 	Limits are symmetric: the smaller half-width, extended to a round radius (multiple of 10, else 5, within 3 Rsun);
 	minor ticks mark the multiples of 5 Rsun between major ticks.

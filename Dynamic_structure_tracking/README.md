@@ -1,10 +1,10 @@
-# Moving_structure_frames
+# Dynamic_structure_tracking
 
 Frame and movie makers for following coronal mass ejections and other moving structures through white-light coronagraph and heliospheric-imager data, with projected PFSS magnetic field lines and a light-curve panel below: GOES always, plus optional STIX and a user-supplied curve (e.g. Fermi-LAT, radio).
 
 Two families of runnable scripts share one set of modules:
 
-- **Moving-structure (flow) frames** detect connected bright and dark structures in base-difference and running-difference images, measure their in-plane drift with TV-L1 optical flow, and draw contour and centroid drift arrows. The result is a diagnostic movie of how structures form, flow out and merge.
+- **Dynamic-structure tracking (flow) frames** detect connected bright and dark structures in base-difference and running-difference images, measure their in-plane drift with TV-L1 optical flow, and draw contour and centroid drift arrows. The result is a diagnostic movie of how structures form, flow out and merge.
 - **Overlay frames** come in two kinds:
   - PFSS overlays: difference images from LASCO, STEREO or PSP/WISPR with PFSS field lines projected from that spacecraft's viewpoint, plus the light-curve panel.
   - Coronagraph + EUV overlays: a coronagraph with an EUV image filling its occulter, beside a full-disk or magnified EUV panel. Below them is the light-curve panel covering the whole window, with a line marking each frame's time. The pairs are Solar Orbiter Metis + EUI, SOHO/LASCO + SDO/AIA and STEREO COR2 + EUVI.
@@ -31,8 +31,8 @@ Image download and preparation come from the companion repository **[Solar_data_
 ```bash
 git clone https://github.com/atul3790/Solar_data_mining.git
 git clone https://github.com/atul3790/Solar_multiwb-big-data_analysis.git
-export PYTHONPATH=$PWD/Solar_data_mining:$PWD/Solar_multiwb-big-data_analysis/Moving_structure_frames:$PYTHONPATH
-python -m pip install -r Solar_multiwb-big-data_analysis/Moving_structure_frames/requirements.txt
+export PYTHONPATH=$PWD/Solar_data_mining:$PWD/Solar_multiwb-big-data_analysis/Dynamic_structure_tracking:$PYTHONPATH
+python -m pip install -r Solar_multiwb-big-data_analysis/Dynamic_structure_tracking/requirements.txt
 ```
 
 Set `basedir` in each launcher to your own event folder; the published scripts carry the placeholder `/path/to/event_folder`.
@@ -75,10 +75,10 @@ Edit only the INPUT block of a script, then run it with `python script.py` or `%
 
 | Script | What it makes |
 |---|---|
-| `make_moving_structure_frames_LASCO.py` | LASCO C2 or C3 flow frames: base and running difference panels, bright/dark contours, edge and centroid drift arrows, PFSS, an SDO disk image (HMI or AIA) and the light-curve panel. C2 can also run on the CDAW PNGs (`use_CDAW_pngs=1`). |
-| `make_moving_structure_frames_STEREO.py` | Same for STEREO COR1 or COR2, with an EUVI disk image and PFSS projected from STEREO's viewpoint |
-| `make_moving_structure_frames_SolO.py` | Same for Solar Orbiter Metis (VL total or polarized brightness, or UV Lyman-alpha), with an EUI disk image and PFSS projected from Solar Orbiter's viewpoint. The light-curve panel adds the STIX 4–10 keV quick-look curve on a right axis (1-min means, Earth light-arrival time; `STIX_folder`, `stix_band`). The other flow makers have the same option (`need_stix_flux`, off by default). Metis and EUI Level 2 come from ESA SOAR; bins without public Level 2 use low-latency LL02 quick-looks (a separate family, never mixed). |
-| `make_moving_structure_frames_STEREO_COR2_HI1.py` | COR2 and HI1 joined on one helioprojective grid from STEREO-A, following structures out to about 90 R☉. Draws one panel (`diff_panel='base'` or `'running'`); `'both'` builds the cache once and saves the base and running frames in two folders (`<output_tag>_bdiff`, `<output_tag>_rdiff`). |
+| `track_dynamic_structures_LASCO.py` | LASCO C2 or C3 flow frames: base and running difference panels, bright/dark contours, edge and centroid drift arrows, PFSS, an SDO disk image (HMI or AIA) and the light-curve panel. C2 can also run on the CDAW PNGs (`use_CDAW_pngs=1`). |
+| `track_dynamic_structures_STEREO.py` | Same for STEREO COR1 or COR2, with an EUVI disk image and PFSS projected from STEREO's viewpoint |
+| `track_dynamic_structures_SolO.py` | Same for Solar Orbiter Metis (VL total or polarized brightness, or UV Lyman-alpha), with an EUI disk image and PFSS projected from Solar Orbiter's viewpoint. The light-curve panel adds the STIX 4–10 keV quick-look curve on a right axis (1-min means, Earth light-arrival time; `STIX_folder`, `stix_band`). The other flow makers have the same option (`need_stix_flux`, off by default). Metis and EUI Level 2 come from ESA SOAR; bins without public Level 2 use low-latency LL02 quick-looks (a separate family, never mixed). |
+| `track_dynamic_structures_STEREO_COR2_HI1.py` | COR2 and HI1 joined on one helioprojective grid from STEREO-A, following structures out to about 90 R☉. Draws one panel (`diff_panel='base'` or `'running'`); `'both'` builds the cache once and saves the base and running frames in two folders (`<output_tag>_bdiff`, `<output_tag>_rdiff`). |
 | `flow_input_comparison.py` | Compares the flow of two caches built with different `flow_input` (quality fraction, speed, angle difference, time since base); CSV and PNG |
 | `make_LASCO_overlay_frames.py` | LASCO difference images with HMI/AIA disk, global and AR-focused PFSS lines, and the light-curve panel |
 | `make_STEREO_overlay_frames.py` | STEREO COR1/COR2 difference images with EUVI disk and observer-projected PFSS, plus the light-curve panel |
@@ -273,7 +273,7 @@ show_velocity_vectors=0
 Then run:
 
 ```bash
-python make_moving_structure_frames_STEREO_COR2_HI1.py
+python track_dynamic_structures_STEREO_COR2_HI1.py
 ```
 
 ## Notes and limitations

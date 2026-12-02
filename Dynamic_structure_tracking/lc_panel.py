@@ -1,5 +1,5 @@
 """
-lc_panel.py -- the light-curve panel shared by all Moving_structure_frames makers.
+lc_panel.py -- the light-curve panel shared by all Dynamic_structure_tracking makers.
 
 Layout: GOES XRS-B (1-8 A) always on the left axis. On the right, optional:
   - STIX quick-look bands (counts/s), and/or

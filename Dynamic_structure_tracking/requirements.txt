@@ -1,4 +1,4 @@
-# Moving_structure_frames dependencies (names, not a tested version lock).
+# Dynamic_structure_tracking dependencies (names, not a tested version lock).
 # Also requires the Solar_data_mining modules on PYTHONPATH:
 #   https://github.com/atul3790/Solar_data_mining
 numpy

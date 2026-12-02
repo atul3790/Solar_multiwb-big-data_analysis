@@ -1,4 +1,4 @@
-"""Render moving-structure frames from a motion cache (single coronagraph or COR2+HI1).
+"""Render dynamic-structure tracking frames from a motion cache (single coronagraph or COR2+HI1).
 
 render_frames detects bright and dark regions in the cached base/running
 differences, samples the cached TV-L1 flow along their edges and at their

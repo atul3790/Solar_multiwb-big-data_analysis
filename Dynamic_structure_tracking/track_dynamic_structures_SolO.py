@@ -1,4 +1,4 @@
-"""Solar Orbiter Metis moving-structure frames: contours, edge and centroid flow arrows, PFSS, EUI disk and GOES/STIX/user light curves.
+"""Solar Orbiter Metis dynamic-structure tracking frames: contours, edge and centroid flow arrows, PFSS, EUI disk and GOES/STIX/user light curves.
 
 Same analysis as the STEREO launcher, from Solar Orbiter: detects bright and dark
 structures in quiet-base and running difference Metis images (noise-sigma units,
