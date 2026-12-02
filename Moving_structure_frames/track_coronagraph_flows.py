@@ -17,7 +17,7 @@ per-frame masks and parameters.json in final_image_folder.
 Importable: render_frames, write_mp4, speed_colour_axis, auto_speed_bins, speed_axis_max.
 """
 from pathlib import Path
-from lc_panel import read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL
+from lc_panel import read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
 import copy,csv,json,io,warnings,pickle,re
 import shutil,subprocess,tempfile
 from functools import lru_cache
@@ -161,7 +161,7 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 	pfss_needed, pfss_models, disk_max_minutes, bright_border, dark_border, new_border, border_width,
 	n_open, n_global_closed, n_closed, ar_half_lon, ar_half_lat, ar_half_box_arcsec, spoke_pa,
 	spoke_halfwidth, spoke_arrow_buffer_deg, mask_buffer_px, detect_sigma, detect_min_area, region_span_rsun, weak_bright_factor,
-	flow_support_radius_rsun, bright_contrast, bright_min_area, arrow_min_area, detect_floor, max_gap_seconds, dpi, colorbar_style='discrete', speed_limits='auto', stix=None, user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points'):
+	flow_support_radius_rsun, bright_contrast, bright_min_area, arrow_min_area, detect_floor, max_gap_seconds, dpi, colorbar_style='discrete', speed_limits='auto', stix=None, user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points', user_yunit=LAT_YUNIT, auto_axis_fix=True, user_yscale='log'):
 	"""Render aligned motion products using settings supplied by the task script.
 
 	n_AR_open: maximum number of open AR field lines (magenta) drawn, spread evenly
@@ -359,7 +359,7 @@ def render_frames(motion_cache,*, plot_style=None, pfss_linewidth=1.5, base_regi
 	else:
 		with Path(goes_pickle).expanduser().open('rb') as f:g=pickle.load(f)
 		goes=pd.DataFrame(dict(datetime=g['Time'],flux=g['Flux']))
-	user=read_user_csv(lat_csv,sT,eT,user_label,user_ylabel,user_style)
+	user=read_user_csv(lat_csv,sT,eT,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale)
 	goes['datetime']=pd.to_datetime(goes['datetime'],utc=True,format='mixed')
 	frames=[];all_rows=[];region_rows=[];centroid_rows=[];centroids={};prior=None;prior_time=None
 	for path in sorted(motion_cache.glob('structures_*.npz')):

@@ -53,8 +53,11 @@ from track_coronagraph_flows import write_mp4
 # user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
 #              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
 #              time_error_seconds. None: no user curve.
-# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
 # user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
+#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
+#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
 ########### INPUT ###########################################################
 basedir='/path/to/event_folder'
 outdir='STEREO_EUVI_frames/COR2_EUVI171'
@@ -78,7 +81,10 @@ stix_bands=['4-10 keV','15-25 keV','25-50 keV']
 goes_folder='GOES'
 user_datacsv=None
 user_label='LAT >100 MeV'
-user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_ylabel='LAT flux'
+user_yunit='ph cm$^{-2}$ s$^{-1}$'
+auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
+user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'
 #############################################################################
 
@@ -110,7 +116,7 @@ if __name__=='__main__':
 		crows=cor_files(f'{sc}/COR2/maps',sT,eT);cfiles=[p for t,p in crows]
 		efiles=nearest([t for t,p in crows],fits_times(f'{sc}/EUVI/{euvi_wave}',Time(sT)-euvi_maxdt*u.s,Time(eT)+euvi_maxdt*u.s),euvi_maxdt)
 		print(f'{len(cfiles)} COR2 images; {sum(e is not None for e in efiles)} with EUVI {euvi_wave} within {euvi_maxdt} s')
-		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style) if lc_panel else None
+		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale) if lc_panel else None
 		base=0 if base_time is None else int(np.argmin([abs((t-Time(base_time)).to_value(u.s)) for t,p in crows]))
 		for pa,pb in panels:
 			out=f'{outdir}_{pa}'+('' if pa==pb else f'-{pb}')

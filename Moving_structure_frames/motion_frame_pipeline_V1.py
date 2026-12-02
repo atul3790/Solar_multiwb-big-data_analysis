@@ -40,7 +40,7 @@ on the left. None (or no STIX data, e.g. before 2020): no STIX.
 user_datacsv (None: none), user_label, user_ylabel, user_style ('points' or 'line'): the
 user light curve (e.g. Fermi-LAT, radio) on another right axis.
 """
-from lc_panel import get_stix,LAT_LABEL,LAT_YLABEL
+from lc_panel import get_stix,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
 from pathlib import Path
 import tempfile,json
 import sunpy.map
@@ -77,7 +77,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 	instrument=None, STEREO_imgfolder=None, polar=None, EUVI_fold=None,
 	EUVI_wave=None, EUVI_dT=None, detect_smooth_px=1.5, bright_contrast_snr=False,
 	region_min_width_rsun=0., region_max_aspect=None, AR_loop_reach_deg=None, flow_input='intensity', flow_bin='auto', colorbar_style='discrete', speed_limits='auto', use_CDAW_pngs=False, STIX_folder=None, stix_band='4-10 keV',
-	user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points'):
+	user_label=LAT_LABEL, user_ylabel=LAT_YLABEL, user_style='points', user_yunit=LAT_YUNIT, auto_axis_fix=True, user_yscale='log'):
 	"""Prepare and render one event using settings from its launcher (V1 options in the module docstring)."""
 	check_flow_input(flow_input)
 	if flow_bin!='auto' and int(flow_bin)<1:raise ValueError("flow_bin must be 'auto' or a positive integer.")
@@ -202,7 +202,7 @@ def make_frames_V1(mission,*, noise_model='ring', ring_step_rsun=1., ring_streng
 		AR_openB_col=AR_openB_col,
 		closed_field_color=closed_field_color,
 		pfss_linewidth=pfss_linewidth, plot_style=plot_style,
-		user_datacsv=source(user_datacsv) if user_datacsv else None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,
+		user_datacsv=source(user_datacsv) if user_datacsv else None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,
 		goes_pickle=goes_p,
 		goes_csv_input=goes_c,
 		edge_spacing=edge_spacing,

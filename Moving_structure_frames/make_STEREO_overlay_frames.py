@@ -13,7 +13,7 @@ from functools import lru_cache
 from multiprocess import get_context
 import csv,json,copy,sys,warnings,re,urllib.request
 import numpy as np
-from lc_panel import get_stix,save_lightcurve_frames,LAT_LABEL,LAT_YLABEL
+from lc_panel import get_stix,save_lightcurve_frames,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -61,8 +61,11 @@ from pfss_projection import ar_rooted_lines  # shared AR selection with the flow
 # need_GOES: True adds the GOES curve to the lower panel.
 # user_datacsv: user light-curve CSV inside basedir (e.g. Fermi-LAT, radio): datetime, flux,
 #     optional errors/upper limits (lc_panel). Right axis of the lower panel; None: none.
-# user_label, user_ylabel: legend and right-axis labels of the user CSV curve.
+# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
 # user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
+#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
+#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
 # stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
 #     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
 # goes_pickle: Optional GOES pickle (Time, Flux), e.g. the LASCO one; None uses goes_folder
@@ -169,7 +172,10 @@ user_datacsv='LAT_fluxLC.csv'  # Same Fermi-LAT file used by LASCO script
 goes_pickle=None                  # Optional LASCO GOES derivative .p (Time,Flux); None: STEREO GOES cache/Fido
 goes_folder='./GOES'  # GOES cache: read if present, downloads saved here. None: <outdir>/GOES
 user_label='LAT >100 MeV'
-user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_ylabel='LAT flux'
+user_yunit='ph cm$^{-2}$ s$^{-1}$'
+auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
+user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'                # 'points' or 'line'
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
 stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
@@ -545,7 +551,7 @@ def make_STEREO_frames(sT,eT,dT,spacecraft='A',instrument='COR2',img_folder='./S
 	pfss_kwargs=None,observer_location=None,observer_latitude=None,observer_distance_au=None,
 	nproc=2,npix=1024,dpi=90,n_global_closed=20,closed_color='yellow',
 	open_positive_color='red',open_negative_color='cyan',need_GOES=True,flux_csv=None,
-	flux_label=LAT_LABEL,flux_ylabel=LAT_YLABEL,user_style='points',stix=None,
+	flux_label=LAT_LABEL,flux_ylabel=LAT_YLABEL,user_style='points',stix=None,user_yunit=LAT_YUNIT,auto_axis_fix=True,user_yscale='log',
 	EUVI_needed=False,EUVI_wave=195,EUVI_dT=7200,EUVI_radius=1.3,EUVI_BW=False,
 	focus_AR=False,AR_lon=None,AR_lat=None,AR_time=None,ar_half_lon=12.,
 	ar_half_lat=12.,AR_seed_spacing_deg=1.,trace_longARrooted_loops=1,AR_r_seed=1.01,AR_loop_reach_deg=None,
@@ -774,7 +780,7 @@ def make_STEREO_frames(sT,eT,dT,spacecraft='A',instrument='COR2',img_folder='./S
 			goes['flux']*=lc.units['xrsb'].to(u.W/u.m**2)
 			goes.to_pickle(goes_file)
 		final=Path(final_image_folder) if final_image_folder else root/'PNGs'/spacecraft/instrument/diff_type
-		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
+		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,stix=stix)
 	except Exception as exc:
 		(root/'lightcurve_error.txt').write_text(str(exc)+'\n')
 		if flux_csv is not None:
@@ -782,7 +788,7 @@ def make_STEREO_frames(sT,eT,dT,spacecraft='A',instrument='COR2',img_folder='./S
 			try:
 				blank=pd.DataFrame({'flux':pd.Series(dtype=float)},index=pd.DatetimeIndex([],tz='UTC'))
 				final=Path(final_image_folder) if final_image_folder else root/'PNGs'/spacecraft/instrument/diff_type
-				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
+				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,stix=stix)
 			except Exception as lat_exc:warnings.warn(f'Panels without GOES failed: {lat_exc}')
 		warnings.warn(f'Light-curve panels failed; upper-panel PNGs remain available: {exc}')
 		return pngs
@@ -834,7 +840,7 @@ if __name__=='__main__':
 			'reference_search','download','helioviewer','need_pfss','pfss_dir','PFSS_dT',
 			'pfss_kwargs','observer_location','observer_latitude','observer_distance_au',
 			'nproc','npix','dpi','n_global_closed','closed_color','open_positive_color',
-			'open_negative_color','need_GOES','flux_csv','flux_label','flux_ylabel','user_style','stix','goes_pickle','goes_folder','EUVI_needed','EUVI_wave','EUVI_dT','EUVI_radius','EUVI_BW',
+			'open_negative_color','need_GOES','flux_csv','flux_label','flux_ylabel','user_style','stix','user_yunit','auto_axis_fix','user_yscale','goes_pickle','goes_folder','EUVI_needed','EUVI_wave','EUVI_dT','EUVI_radius','EUVI_BW',
 			'focus_AR','NOAA_number','SRS_file','SRS_folder','AR_lookup_max_age','AR_lon','AR_lat','AR_time','ar_half_lon','ar_half_lat',
 			'AR_seed_spacing_deg','trace_longARrooted_loops','AR_loop_reach_deg','AR_r_seed','n_closed','n_AR_open','AR_closedB_col','AR_openB_col','plot_style')}
 

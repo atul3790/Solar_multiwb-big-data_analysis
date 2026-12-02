@@ -27,7 +27,7 @@ from functools import lru_cache
 from multiprocess import get_context
 import csv,json,copy,sys,warnings
 import numpy as np
-from lc_panel import get_stix,save_lightcurve_frames,LAT_LABEL,LAT_YLABEL
+from lc_panel import get_stix,save_lightcurve_frames,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -100,8 +100,11 @@ import solar_overlay_helper as oh
 # goes_pickle: Optional cached GOES pickle; None uses goes_folder or downloads.
 # goes_folder: GOES cache folder: a pickle spanning sT-eT is reused; downloads are saved
 #     here.
-# user_label, user_ylabel: legend and right-axis labels of the user CSV curve.
+# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
 # user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
+#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
+#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
 # stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
 #     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
 
@@ -148,7 +151,10 @@ user_datacsv='LAT_fluxLC.csv'       # user light-curve CSV inside basedir (Fermi
 goes_pickle=None                    # optional cached GOES pickle
 goes_folder='./GOES'                # Shared GOES cache: any pickle spanning sT-eT is reused; downloads saved here
 user_label='LAT >100 MeV'
-user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_ylabel='LAT flux'
+user_yunit='ph cm$^{-2}$ s$^{-1}$'
+auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
+user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'                # 'points' or 'line'
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
 stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
@@ -367,7 +373,7 @@ def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WI
 	shell_lw=0.6,observer_location=None,observer_latitude=None,observer_distance_au=None,
 	nproc=2,npix=1024,dpi=90,N_closed=100,closed_color='white',open_positive_color='red',
 	open_negative_color='cyan',need_GOES=True,flux_csv=None,goes_pickle=None,goes_folder=None,
-	flux_label=LAT_LABEL,flux_ylabel=LAT_YLABEL,user_style='points',stix=None):
+	flux_label=LAT_LABEL,flux_ylabel=LAT_YLABEL,user_style='points',stix=None,user_yunit=LAT_YUNIT,auto_axis_fix=True,user_yscale='log'):
 	"""Render PSP/WISPR PFSS shell frames, optionally with the GOES/STIX/user light-curve panel."""
 	detector=str(detector).upper()
 	if detector not in ('INNER','OUTER'):
@@ -498,7 +504,7 @@ def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WI
 			goes['flux']*=lc.units['xrsb'].to(u.W/u.m**2)
 			goes.to_pickle(goes_file)
 		final=Path(final_image_folder) if final_image_folder else root/'PNGs'/detector
-		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
+		return save_lightcurve_frames(pngs,goes,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,stix=stix)
 	except Exception as exc:
 		(root/'lightcurve_error.txt').write_text(str(exc)+'\n')
 		if flux_csv is not None:
@@ -506,7 +512,7 @@ def make_PSP_WISPR_overlay_frames(sT,eT,dT,detector='INNER',img_folder='./PSP_WI
 			try:
 				blank=pd.DataFrame({'flux':pd.Series(dtype=float)},index=pd.DatetimeIndex([],tz='UTC'))
 				final=Path(final_image_folder) if final_image_folder else root/'PNGs'/detector
-				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,stix=stix)
+				return save_lightcurve_frames(pngs,blank,flux_csv,sT,eT,final,dpi=dpi,flux_label=flux_label,flux_ylabel=flux_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,stix=stix)
 			except Exception as lat_exc:warnings.warn(f'Panels without GOES failed: {lat_exc}')
 		warnings.warn(f'Light-curve panels failed; upper-panel PNGs remain available: {exc}')
 		return pngs
@@ -532,7 +538,7 @@ if __name__=='__main__':
 			'PFSS_dT','pfss_kwargs','shell_r','shell_grid_dlon','shell_grid_dlat','shell_color',
 			'shell_alpha','shell_lw','observer_location','observer_latitude','observer_distance_au',
 			'nproc','npix','dpi','N_closed','closed_color','open_positive_color','open_negative_color',
-			'need_GOES','flux_csv','goes_pickle','goes_folder','flux_label','flux_ylabel','user_style','stix')}
+			'need_GOES','flux_csv','goes_pickle','goes_folder','flux_label','flux_ylabel','user_style','stix','user_yunit','auto_axis_fix','user_yscale')}
 		paths=module.make_PSP_WISPR_overlay_frames(**settings)
 		print('Saved',len(paths),'PSP/WISPR PNG frames')
 	finally:

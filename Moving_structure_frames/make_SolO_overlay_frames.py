@@ -24,7 +24,7 @@ Importable: metis_files, load_metis, get_eui, frame_grid, to_grid, extent_rsun, 
 light_curves, make_frames.
 """
 import os,glob,warnings
-from lc_panel import get_stix,read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL
+from lc_panel import get_stix,read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
 from pathlib import Path
 import numpy as np
 import matplotlib
@@ -79,8 +79,11 @@ from track_coronagraph_flows import write_mp4
 # user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
 #              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
 #              time_error_seconds. None: no user curve.
-# user_label, user_ylabel: legend and right-axis labels of the user curve.
+# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
 # user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
+#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
+#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
 ########### INPUT ###########################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 outdir='SolO/Metis_EUI_frames'
@@ -104,7 +107,10 @@ stix_bands=['4-10 keV','15-25 keV','25-50 keV']
 goes_folder='GOES'
 user_datacsv=None
 user_label='LAT >100 MeV'
-user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_ylabel='LAT flux'
+user_yunit='ph cm$^{-2}$ s$^{-1}$'
+auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
+user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'
 #############################################################################
 
@@ -163,7 +169,7 @@ def hgs_grid(ax,frame,rsun_arcsec,step=15):
 			v=c.is_visible()
 			ax.plot(np.where(v,c.Tx.to_value(u.arcsec),np.nan)/rsun_arcsec,np.where(v,c.Ty.to_value(u.arcsec),np.nan)/rsun_arcsec,color='w',lw=.5,alpha=.3)
 
-def light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv=None,user_label=LAT_LABEL,user_ylabel=LAT_YLABEL,user_style='points'):
+def light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv=None,user_label=LAT_LABEL,user_ylabel=LAT_YLABEL,user_style='points',user_yunit=LAT_YUNIT,auto_axis_fix=True,user_yscale='log'):
 	"""(stix, goes, user) for the light-curve panel over sT-eT, Earth light-arrival UT:
 	STIX 1-min means of stix_bands (lc_panel.get_stix; None if stix_bands is None or SOAR has
 	no data, e.g. before 2020), GOES XRS-B DataFrame, user CSV rows (lc_panel.read_user_csv;
@@ -171,7 +177,7 @@ def light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv=None,user_la
 	from goes_cache import resolve_goes_pickle
 	with open(resolve_goes_pickle(goes_folder,sT,eT),'rb') as f:g=pickle.load(f)
 	goes=pd.DataFrame(dict(flux=np.asarray(g['Flux'],float)),index=pd.to_datetime(g['Time'],utc=True))
-	return get_stix(sT,eT,stix_dir,stix_bands),goes,read_user_csv(user_datacsv,sT,eT,user_label,user_ylabel,user_style)
+	return get_stix(sT,eT,stix_dir,stix_bands),goes,read_user_csv(user_datacsv,sT,eT,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale)
 
 LABEL={'rdiff':'running diff.','bdiff':'base diff.'}
 
@@ -287,7 +293,7 @@ if __name__=='__main__':
 		print(f'{sum(e is not None for e in efiles)} frames have an EUI image within {eui_maxdt} s')
 		out=f'{outdir}_{metis_mode}-{eui_mode}'
 		base=0 if base_time is None else int(np.argmin([abs((dh._hdr_time(p)-Time(base_time)).to_value(u.s)) for p in mfiles]))
-		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style) if lc_panel else None
+		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale) if lc_panel else None
 		paths=make_frames(mfiles,efiles,out,npix,diff_clip,zoom_rsun,eui_mode,lc,(sT,eT),zoom_box,bool(zoom_track),metis_mode,base)
 		print(f'{len(paths)} frames in {out}')
 		mp4=Path(out)/(f'Metis_tB{metis_mode}_EUI'+eui_product.split('fsi')[1][:3]+eui_mode+('_zoomtrack' if zoom_box and zoom_track else '_zoombox' if zoom_box else '')+'.mp4')

@@ -60,8 +60,11 @@ import Multiwb_datamine as dm
 #     missing snapshots are built here when downloads are allowed.
 # user_datacsv: user light-curve CSV inside basedir (e.g. Fermi-LAT, radio): datetime, flux,
 #     optional errors/upper limits (lc_panel). Right axis of the lower panel; None: none.
-# user_label, user_ylabel: legend and right-axis labels of the user CSV curve.
+# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
 # user_style: 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
+# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
+#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
+#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
 # stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
 #     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
 # goes_pickle: Explicit GOES pickle (Time, Flux); None uses goes_folder or downloads.
@@ -156,7 +159,10 @@ user_datacsv='LAT_fluxLC.csv'
 goes_pickle=None                    # Existing module GOES .p, or None to fetch/cache
 goes_folder='./GOES'  # GOES cache: read if present, downloads saved here
 user_label='LAT >100 MeV'
-user_ylabel='LAT flux\n(ph cm$^{-2}$ s$^{-1}$)'
+user_ylabel='LAT flux'
+user_yunit='ph cm$^{-2}$ s$^{-1}$'
+auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
+user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'                # 'points' or 'line'
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
 stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
@@ -852,7 +858,7 @@ if __name__=='__main__':
 			with Path(goes_pickle).open('rb') as fil:
 				g=pickle.load(fil)
 			goes=pd.DataFrame({'flux':g['Flux']},index=pd.to_datetime(g['Time'],utc=True))
-		lc_kw=dict(flux_label=user_label,flux_ylabel=user_ylabel,user_style=user_style,stix=get_stix(sT,eT,stix_dir,stix_bands))
+		lc_kw=dict(flux_label=user_label,flux_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,stix=get_stix(sT,eT,stix_dir,stix_bands))
 		if nproc==1 or not frames:
 			paths=save_lightcurve_frames(frames,goes,lat_csv,sT,eT,Path(final_image_folder).expanduser(),dpi=dpi,**lc_kw)
 		else:
