@@ -279,7 +279,7 @@ from motion_frame_pipeline_V1 import make_frames_V1
 #     under basedir.
 # output_tag: Optional suffix for the automatically named output folder, e.g. "trial2".
 
-#################### INPUT ####################
+#################### INPUT ##################################################
 
 #### Project, event and observations ####
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
@@ -439,7 +439,7 @@ dpi=90
 outdir='LASCO_LAT_frames'
 output_tag=''  # Optional suffix for the output folder name
 
-################################################
+#############################################################################
 
 if __name__=='__main__':
 	_unset=[k for k in ('basedir','sT','eT','base_diff_DT') if k in globals() and ('YYYY' in str(globals()[k]) or str(globals()[k]).startswith('/path/to'))]

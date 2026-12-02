@@ -84,7 +84,7 @@ from track_coronagraph_flows import write_mp4
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-########### INPUT ###########################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 outdir='SolO/Metis_EUI_frames'
 metis_dir='SolO/Metis/metis_tb'

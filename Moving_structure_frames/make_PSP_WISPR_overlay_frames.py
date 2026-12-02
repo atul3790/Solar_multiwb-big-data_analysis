@@ -109,7 +109,7 @@ import solar_overlay_helper as oh
 # stix_dir, stix_bands: STIX quick-look folder and the bands drawn (e.g. ['4-10 keV','15-25 keV']).
 #     GOES is always on the left axis.
 
-#################### INPUT #################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 sT='YYYY-MM-DDThh:mm:ss'  # Event start, UTC
 eT='YYYY-MM-DDThh:mm:ss'  # Event end, UTC
@@ -160,7 +160,7 @@ user_style='points'                # 'points' or 'line'
 need_stix_flux=False               # True adds the STIX axis (no STIX before 2020)
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
 stix_bands=['4-10 keV']            # bands drawn when need_stix_flux=True, e.g. ['4-10 keV','15-25 keV']
-###########################################################################
+#############################################################################
 
 pfss_kwargs={'rss':rss,'nrho':nrho,'r_seed':r_seed,'n_lon':n_lon,'n_lat':n_lat}
 

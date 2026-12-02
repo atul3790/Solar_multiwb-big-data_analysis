@@ -141,7 +141,7 @@ import Multiwb_datamine as dm
 # xtick_size: Font size (points) of the x tick labels.
 # ytick_size: Font size (points) of the y tick labels.
 
-#################### INPUT ##################################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 sT='YYYY-MM-DDThh:mm:ss'  # Event start, UTC
 eT='YYYY-MM-DDThh:mm:ss'  # Event end, UTC
@@ -217,7 +217,7 @@ xlabel_size=18
 ylabel_size=18
 xtick_size=15
 ytick_size=15
-########################################################################
+#############################################################################
 #----------------------------------------------------------------------#
 
 download=True                      # True fills missing images/PFSS; False reuses database

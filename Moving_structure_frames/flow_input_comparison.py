@@ -32,7 +32,7 @@ from astropy.time import Time
 # cache_b: Cache to compare (usually a copy recomputed with 'base_difference').
 # regions_a: regions.csv of the frames rendered from cache_a; '' skips the region counts.
 # regions_b: regions.csv of the frames rendered from cache_b; '' skips the region counts.
-########### INPUT ###########################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder/LASCO_LAT_frames'  # Folder holding motion_cache/; outputs are saved under it
 outdir='flow_input_comparison'               # inside basedir
 cache_a='motion_cache/<intensity cache>'       # intensity flow (relative to basedir)

@@ -152,7 +152,7 @@ from pfss_projection import ar_rooted_lines  # shared AR selection with the flow
 # xtick_size: Font size (points) of the x tick labels.
 # ytick_size: Font size (points) of the y tick labels.
 
-#################### INPUT #################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
 sT='YYYY-MM-DDThh:mm:ss'  # Event start, UTC
 eT='YYYY-MM-DDThh:mm:ss'  # Event end, UTC
@@ -240,7 +240,7 @@ xlabel_size=18
 ylabel_size=18
 xtick_size=15
 ytick_size=15
-###########################################################################
+#############################################################################
 
 flux_csv=Path(user_datacsv) if user_datacsv else None  # inside basedir
                                       # UTC datetime,flux,flux_error (+ optional UL/errors)

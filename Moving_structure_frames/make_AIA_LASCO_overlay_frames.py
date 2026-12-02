@@ -71,7 +71,7 @@ from track_coronagraph_flows import write_mp4
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-########### INPUT ###########################################################
+#################### INPUT ##################################################
 basedir='/path/to/event_folder'
 outdir='LASCO_AIA_frames/C2_AIA94'
 lasco_dir='LASCO/C2/maps'
