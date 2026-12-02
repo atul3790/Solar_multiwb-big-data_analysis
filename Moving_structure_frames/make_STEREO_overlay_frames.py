@@ -66,8 +66,9 @@ from pfss_projection import ar_rooted_lines  # shared AR selection with the flow
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-# stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
-#     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
+# need_stix_flux: True adds the STIX flux on another right axis (no STIX data before 2020); False: none.
+# stix_dir, stix_bands: STIX quick-look folder and the bands drawn (e.g. ['4-10 keV','15-25 keV']).
+#     GOES is always on the left axis.
 # goes_pickle: Optional GOES pickle (Time, Flux), e.g. the LASCO one; None uses goes_folder
 #     or downloads.
 # goes_folder: GOES cache: read if present, downloads saved here. None: <outdir>/GOES.
@@ -177,8 +178,9 @@ user_yunit='ph cm$^{-2}$ s$^{-1}$'
 auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
 user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'                # 'points' or 'line'
+need_stix_flux=False               # True adds the STIX axis (no STIX before 2020)
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
-stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
+stix_bands=['4-10 keV']            # bands drawn when need_stix_flux=True, e.g. ['4-10 keV','15-25 keV']
 
 diff_type='base_diff'            # 'running_diff', 'base_diff', 'intensity'
 first_frame_intensity=False
@@ -833,7 +835,7 @@ if __name__=='__main__':
 		sys.path.insert(0,str(Path(__file__).resolve().parent))
 		module=importlib.import_module(Path(__file__).stem)
 		plot_style=dict(n_open=None if n_open=='' else n_open,pfss_linewidth=pfss_linewidth,xlabel=xlabel,ylabel=ylabel,xticks=xticks,yticks=yticks,xlabel_size=xlabel_size,ylabel_size=ylabel_size,xtick_size=xtick_size,ytick_size=ytick_size)
-		stix=get_stix(sT,eT,stix_dir,stix_bands);flux_label,flux_ylabel=user_label,user_ylabel
+		stix=get_stix(sT,eT,stix_dir,stix_bands if need_stix_flux else None);flux_label,flux_ylabel=user_label,user_ylabel
 		settings={key:globals()[key] for key in (
 			'sT','eT','dT','spacecraft','instrument','polar','img_folder','outdir',
 			'final_image_folder','diff_type','first_frame_intensity','base_diff_DT',

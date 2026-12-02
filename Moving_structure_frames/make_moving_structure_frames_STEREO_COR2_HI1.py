@@ -248,6 +248,10 @@ from combined_frame_pipeline import make_combined_frames
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
+# need_stix_flux: True adds the STIX flux (stix_band) on another right axis (no STIX data before
+#     2020); False: none. GOES is always on the left axis.
+# STIX_folder: STIX quick-look light-curve folder (Multiwb_datamine.get_STIX_LC; CSV for sT-eT reused).
+# stix_band: '4-10 keV' (matches GOES XRS-B 1-8 A), '10-15 keV', '15-25 keV', '25-50 keV', '50-84 keV'.
 # goes_folder: Directory searched for trusted GOES pickle files covering the event and used
 #     to save fetched data.
 # goes_download: 1 fetches GOES through Multiwb_datamine on a cache miss. 0 requires
@@ -422,6 +426,9 @@ user_ylabel='LAT flux'
 user_yunit='ph cm$^{-2}$ s$^{-1}$'
 auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
 user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
+need_stix_flux=False       # True adds the STIX axis (no STIX before 2020)
+STIX_folder='SolO/STIX'
+stix_band='4-10 keV'
 user_style='points'       # 'points' or 'line'
 goes_folder='GOES'
 goes_download=1
@@ -478,7 +485,7 @@ if __name__=='__main__':
 		pfss_needed=pfss_needed,pfss_dir=pfss_dir,gong_cache=gong_cache,PFSS_dT=PFSS_dT,
 		rss=rss,nrho=nrho,r_seed=r_seed,n_lon=n_lon,n_lat=n_lat,
 		noise_model=noise_model,ring_step_rsun=ring_step_rsun,ring_strength=ring_strength,hi_flow_clean=bool(hi_flow_clean),reuse_cache=blank(reuse_cache),flow_input=flow_input,
-		user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,goes_folder=goes_folder,goes_download=goes_download,
+		user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,STIX_folder=STIX_folder if need_stix_flux else None,stix_band=stix_band,goes_folder=goes_folder,goes_download=goes_download,
 		goes_pickle=blank(goes_pickle),goes_csv=blank(goes_csv),outdir=outdir,final_image_folder=final_image_folder,
 		# Settings passed straight to track_coronagraph_flows.render_frames
 		focus_AR=focus_AR,NOAA_number=NOAA_number,AR_time=AR_time or sT,SRS_file=blank(SRS_file),

@@ -255,8 +255,9 @@ from motion_frame_pipeline_V1 import make_frames_V1
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-# STIX_folder: STIX quick-look light-curve folder (Multiwb_datamine.get_STIX_LC; CSV reused);
-#     its stix_band goes on another right axis. '' : no STIX (none before 2020).
+# need_stix_flux: True adds the STIX flux (stix_band) on another right axis (no STIX data before
+#     2020); False: none. GOES is always on the left axis.
+# STIX_folder: STIX quick-look light-curve folder (Multiwb_datamine.get_STIX_LC; CSV for sT-eT reused).
 # stix_band: '4-10 keV' (matches GOES XRS-B 1-8 A), '10-15 keV', '15-25 keV', '25-50 keV', '50-84 keV'.
 # goes_folder: Directory searched for trusted GOES pickle files covering the event and used
 #     to save fetched data.
@@ -421,7 +422,8 @@ user_yunit='ph cm$^{-2}$ s$^{-1}$'
 auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
 user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'       # 'points' or 'line'
-STIX_folder=''
+need_stix_flux=False       # True adds the STIX axis (no STIX before 2020)
+STIX_folder='SolO/STIX'
 stix_band='4-10 keV'
 goes_folder='GOES'
 goes_download=1
@@ -501,7 +503,7 @@ if __name__=='__main__':
 		detect_sigma=detect_sigma, detect_floor=detect_floor, detect_min_area=detect_min_area, region_span_rsun=region_span_rsun, base_region_span_rsun=base_region_span_rsun,
 		weak_bright_factor=weak_bright_factor, flow_support_radius_rsun=flow_support_radius_rsun, bright_contrast=bright_contrast,detect_smooth_px=detect_smooth_px,bright_contrast_snr=bool(bright_contrast_snr),region_min_width_rsun=float(region_min_width_rsun or 0.),region_max_aspect=None if region_max_aspect=='' else float(region_max_aspect), bright_min_area=bright_min_area,
 		arrow_min_area=arrow_min_area, edge_spacing=edge_spacing, support_radius=support_radius, min_support=min_support,
-		min_displacement=min_displacement, user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,STIX_folder=STIX_folder or None,stix_band=stix_band, goes_folder=goes_folder, goes_download=goes_download,
+		min_displacement=min_displacement, user_datacsv=user_datacsv or None,user_label=user_label,user_ylabel=user_ylabel,user_style=user_style,user_yunit=user_yunit,auto_axis_fix=auto_axis_fix,user_yscale=user_yscale,STIX_folder=STIX_folder if need_stix_flux else None,stix_band=stix_band, goes_folder=goes_folder, goes_download=goes_download,
 		goes_pickle=goes_pickle, goes_csv=goes_csv, bright_border=bright_border, dark_border=dark_border,
 		new_border=new_border, border_width=border_width, arrow_length_pixels=arrow_length_pixels,
 		centroid_arrow_length_pixels=centroid_arrow_length_pixels, speed_bins=speed_bins, colorbar_style=colorbar_style, speed_limits=speed_limits, plot_style=plot_style,

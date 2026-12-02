@@ -242,10 +242,10 @@ from motion_frame_pipeline_V1 import make_frames_V1
 #     over CSV and automatic lookup. blank leaves it unset.
 # goes_csv: Explicit GOES CSV with datetime and flux columns, used when goes_pickle is blank.
 #     If both are blank, the code searches goes_folder.
-# STIX_folder: Solar Orbiter STIX quick-look light curve folder (Multiwb_datamine.get_STIX_LC;
-#     a CSV for sT-eT there is reused). Drawn on its own right axis (GOES on the left). Blank = no STIX.
-# stix_band: STIX band drawn: '4-10 keV' (matches GOES XRS-B 1-8 A), '10-15 keV',
-#     '15-25 keV', '25-50 keV' or '50-84 keV'. Times are shifted to Earth light-arrival.
+# need_stix_flux: True adds the STIX flux (stix_band) on another right axis (no STIX data before
+#     2020); False: none. GOES is always on the left axis.
+# STIX_folder: STIX quick-look light-curve folder, Earth light-arrival times (Multiwb_datamine.get_STIX_LC; CSV for sT-eT reused).
+# stix_band: '4-10 keV' (matches GOES XRS-B 1-8 A), '10-15 keV', '15-25 keV', '25-50 keV', '50-84 keV'.
 #
 # Plot and output
 # bright_border: Matplotlib colour for bright component contours.
@@ -400,6 +400,7 @@ goes_folder='GOES'
 goes_download=1
 goes_pickle=''
 goes_csv=''
+need_stix_flux=True       # True adds the STIX axis (no STIX before 2020)
 STIX_folder='SolO/STIX'
 stix_band='4-10 keV'
 
@@ -479,4 +480,4 @@ if __name__=='__main__':
 		reuse_cache=blank(reuse_cache), flow_input=flow_input, flow_bin=flow_bin, diff_panel=diff_panel, display_stretch=display_stretch,
 		display_soft=display_soft, display_limit=display_limit, display_smooth_px=display_smooth_px,
 		show_vectors=bool(show_velocity_vectors),
-		STIX_folder=STIX_folder or None, stix_band=stix_band)
+		STIX_folder=STIX_folder if need_stix_flux else None, stix_band=stix_band)

@@ -49,7 +49,7 @@ from astropy.constants import c as c_light
 from sunpy.coordinates import get_earth
 from track_coronagraph_flows import write_mp4
 
-# Parameter guide
+#################### INPUT PARAMETER GUIDE ####################
 # basedir    : event folder; every relative path below is inside it.
 # outdir     : frame folder stem; frames and movie go to <outdir>_<metis_mode>-<eui_mode>/.
 # metis_dir  : Metis L2 FITS folder (e.g. from Multiwb_datamine.get_Metis_imgs).

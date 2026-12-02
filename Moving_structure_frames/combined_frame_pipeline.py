@@ -23,6 +23,7 @@ from prepare_sources import fill_coronagraph,fill_disk,prepare_pfss,ensure_hv_co
 from combined_motion_inputs import make_combined_cache,apply_noise_model,hi_clean_flow,check_flow_input
 from motion_frame_pipeline_V1 import check_cache_flow_input,record_flow_input
 from goes_cache import resolve_goes_pickle
+from lc_panel import get_stix
 from track_coronagraph_flows import render_frames
 
 def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_DT,max_image_dt,
@@ -33,7 +34,7 @@ def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_
 	pfss_needed,pfss_dir,gong_cache,PFSS_dT,rss,nrho,r_seed,n_lon,n_lat,
 	user_datacsv,goes_folder,goes_download,goes_pickle,goes_csv,outdir,final_image_folder,
 	noise_model='ring',ring_step_rsun=3.,ring_strength=.7,hi_flow_clean=True,reuse_cache=None,
-	flow_input='intensity',**render):
+	flow_input='intensity',STIX_folder=None,stix_band='4-10 keV',**render):
 	"""Prepare and render one event; render holds the remaining render_frames settings.
 
 	reuse_cache: None builds a new motion cache (downloads, alignment, flow).
@@ -123,6 +124,7 @@ def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_
 		if not pfss_models and not any((p.parent/'metadata.json').is_file() for p in model.rglob('field_lines.npz')):
 			raise FileNotFoundError(f'No saved PFSS model in {model}.')
 	SRS_file=render.pop('SRS_file',None)
+	stix=get_stix(sT,eT,source(STIX_folder),stix_band) if STIX_folder else None  # STIX_folder None: no STIX axis
 	# Spoke masking already applied to the COR2 zone of the cache.
 	for p in panels:  # 'both': one render per panel from the same cache, each in its own folder
 		f=final_image_folder.get(p) if isinstance(final_image_folder,dict) else final_image_folder
@@ -134,6 +136,6 @@ def make_combined_frames(*,diff_panel,STEREO_root,spacecraft,sT,eT,dT,base_diff_
 			user_datacsv=source(user_datacsv) if user_datacsv else None,goes_pickle=goes_p,goes_csv_input=goes_c,
 			pfss_needed=pfss_needed,pfss_models=pfss_models,disk_max_minutes=disk_max_minutes,
 			spoke_pa=spoke_pa,spoke_halfwidth=0.,spoke_arrow_buffer_deg=0.,
-			max_gap_seconds=max_gap_seconds,**render)
+			max_gap_seconds=max_gap_seconds,stix=stix,**render)
 		record_flow_input(frames,flow_input)
 	return motion_cache

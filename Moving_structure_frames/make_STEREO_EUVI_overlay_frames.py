@@ -26,7 +26,7 @@ from make_AIA_LASCO_overlay_frames import fits_times,make_frames
 from make_SolO_overlay_frames import light_curves
 from track_coronagraph_flows import write_mp4
 
-# Parameter guide
+#################### INPUT PARAMETER GUIDE ####################
 # basedir    : event folder; every relative path below is inside it.
 # outdir     : frame folder stem; frames and MP4 go to <outdir>_<a> (a==b) or <outdir>_<a>-<b>.
 # stereo_root: STEREO folder (holds STEREO_<sc>/COR2/maps and STEREO_<sc>/EUVI/<wave>).

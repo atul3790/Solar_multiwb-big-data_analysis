@@ -105,8 +105,9 @@ import solar_overlay_helper as oh
 # auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
 #     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
 #     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-# stix_dir, stix_bands: STIX quick-look folder and bands (e.g. ['4-10 keV','15-25 keV']) for
-#     another right axis; None: no STIX (none before 2020). GOES is always on the left axis.
+# need_stix_flux: True adds the STIX flux on another right axis (no STIX data before 2020); False: none.
+# stix_dir, stix_bands: STIX quick-look folder and the bands drawn (e.g. ['4-10 keV','15-25 keV']).
+#     GOES is always on the left axis.
 
 #################### INPUT #################################################
 basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
@@ -156,8 +157,9 @@ user_yunit='ph cm$^{-2}$ s$^{-1}$'
 auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
 user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
 user_style='points'                # 'points' or 'line'
+need_stix_flux=False               # True adds the STIX axis (no STIX before 2020)
 stix_dir='SolO/STIX'               # STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused)
-stix_bands=None                    # e.g. ['4-10 keV','15-25 keV']; None: no STIX
+stix_bands=['4-10 keV']            # bands drawn when need_stix_flux=True, e.g. ['4-10 keV','15-25 keV']
 ###########################################################################
 
 pfss_kwargs={'rss':rss,'nrho':nrho,'r_seed':r_seed,'n_lon':n_lon,'n_lat':n_lat}
@@ -532,7 +534,7 @@ if __name__=='__main__':
 		import importlib
 		sys.path.insert(0,str(Path(__file__).resolve().parent))
 		module=importlib.import_module(Path(__file__).stem)
-		stix=get_stix(sT,eT,stix_dir,stix_bands);flux_csv,flux_label,flux_ylabel=user_datacsv or None,user_label,user_ylabel
+		stix=get_stix(sT,eT,stix_dir,stix_bands if need_stix_flux else None);flux_csv,flux_label,flux_ylabel=user_datacsv or None,user_label,user_ylabel
 		settings={key:globals()[key] for key in (
 			'sT','eT','dT','detector','img_folder','outdir','final_image_folder','download','need_pfss','pfss_dir',
 			'PFSS_dT','pfss_kwargs','shell_r','shell_grid_dlon','shell_grid_dlat','shell_color',
