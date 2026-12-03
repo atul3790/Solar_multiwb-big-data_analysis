@@ -9,7 +9,9 @@ Plain name=value lines only.
 # basedir    : event folder; every relative path below is inside it.
 # outdir     : frame folder stem; frames and MP4 go to <outdir>_<panels tag>/ (see panels).
 # lasco_dir  : LASCO C2 (or C3) FITS folder, e.g. LASCO/C2/maps from get_LASCO_imgs.
-# aia_dir    : folder for the JSOC AIA synoptic FITS (1k, level 1.5); missing ones are downloaded.
+# aia_dir    : folder for the JSOC AIA synoptic FITS (1k, level 1.5); missing ones are downloaded
+#              when download=True.
+# download   : True fetches missing AIA synoptic files; False uses only files on disk.
 # aia_wave   : AIA wavelength [A], e.g. 94, 131, 171, 193, 211, 304, 335.
 # sT,eT      : UTC window of LASCO images; with an 'rdiff' panel the first image is only the reference.
 # panels     : list of (panel a LASCO, panel b AIA) display pairs, one movie each; each entry is
@@ -40,6 +42,7 @@ outdir='LASCO_AIA_frames/C2_AIA94'
 lasco_dir='LASCO/C2/maps'
 aia_dir='SDO/AIA/94_synoptic'
 aia_wave=94
+download=True
 sT='2025-05-30T07:00:00'
 eT='2025-05-31T00:00:00'
 panels=[('rdiff','rdiff'),('intensity','intensity')]

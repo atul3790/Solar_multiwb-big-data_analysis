@@ -70,15 +70,17 @@ def fits_times(folder,sT,eT):
 		if d and t0<=Time(d)<=t1:out.append((Time(d),p))
 	return sorted(out,key=lambda x:x[0].mjd)
 
-def get_aia_synoptic(times,wave,folder):
+def get_aia_synoptic(times,wave,folder,download=True):
 	"""Download the JSOC AIA synoptic file (1k, level 1.5, 2-min cadence) nearest each time into
-	folder, skipping files already there; returns the local paths (None where unavailable)."""
+	folder, skipping files already there (download=False: local files only); returns the local
+	paths (None where unavailable)."""
 	import urllib.request
 	Path(folder).mkdir(parents=True,exist_ok=True);out=[]
 	for t in times:
 		t2=Time(round(t.unix/120)*120,format='unix').datetime
 		name=f'AIA{t2:%Y%m%d_%H%M}_{int(wave):04d}.fits';p=Path(folder)/name
-		if not p.is_file():
+		if not p.is_file() and not download:p=None
+		elif not p.is_file():
 			try:urllib.request.urlretrieve(f'https://jsoc1.stanford.edu/data/aia/synoptic/{t2:%Y/%m/%d}/H{t2:%H}00/{name}',p)
 			except OSError:p=None
 		out.append(str(p) if p else None)
@@ -211,7 +213,7 @@ if __name__=='__main__':
 	try:
 		warnings.filterwarnings('ignore')
 		lrows=fits_times(lasco_dir,sT,eT);lfiles=[p for t,p in lrows]
-		afiles=get_aia_synoptic([t for t,p in lrows],aia_wave,aia_dir)
+		afiles=get_aia_synoptic([t for t,p in lrows],aia_wave,aia_dir,download)
 		print(f'{len(lfiles)} LASCO images; {sum(a is not None for a in afiles)} with a synoptic AIA {aia_wave} image (<=1 min)')
 		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale) if lc_panel else None
 		base=0 if base_time is None else int(np.argmin([abs((t-Time(base_time)).to_value(u.s)) for t,p in lrows]))

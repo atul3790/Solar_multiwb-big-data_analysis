@@ -49,6 +49,8 @@ Plain name=value lines only.
 # need_LASCO_calib: Retrieval order for missing LASCO images: True = Level-1 -> Helioviewer
 #     -> Level-0.5; False = Level-1 -> Level-0.5 -> Helioviewer. Files already on disk are
 #     used as they are.
+# download: True fills missing LASCO/SDO images and PFSS snapshots; False uses only the files
+#     already on disk (missing PFSS snapshots then stop the run).
 # nproc: Number of parallel rendering workers; 1 runs serially. Lower it if memory is short.
 #
 # PFSS parameters
@@ -142,6 +144,7 @@ SRS_folder='./NOAA_SRS'  # NOAA SRS reports: read here, downloads saved here (sh
 outdir='./LASCO_LAT_frames'
 final_image_folder='./LASCO_LAT_frames/pfss_lasC3bd_HMI_LC' # Final overlay + light-curve PNG destination
 need_LASCO_calib=True                # Retrieval preference for missing LASCO images
+download=True                      # Fill missing images / PFSS snapshots; False: files on disk only
 
 nproc=4                           # Number of parallel workers; 1 runs serially
 

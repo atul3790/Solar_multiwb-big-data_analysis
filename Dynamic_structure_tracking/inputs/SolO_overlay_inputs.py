@@ -9,7 +9,9 @@ Plain name=value lines only.
 # basedir    : event folder; every relative path below is inside it.
 # outdir     : frame folder stem; frames and movie go to <outdir>_<metis_mode>-<eui_mode>/.
 # metis_dir  : Metis L2 FITS folder (e.g. from Multiwb_datamine.get_Metis_imgs).
-# eui_dir    : EUI FITS folder; nearest missing files are downloaded here.
+# eui_dir    : EUI FITS folder; nearest missing files are downloaded here
+#              when download=True.
+# download   : True fetches missing EUI files from SOAR; False uses only files on disk.
 # sT,eT      : UTC window of Metis images; with an 'rdiff' panel the first image is only the reference.
 # eui_product: SOAR descriptor, 'eui-fsi174-image' or 'eui-fsi304-image'.
 # eui_maxdt  : largest allowed Metis-EUI time difference [s]; else no EUI in the frame.
@@ -50,6 +52,7 @@ sT='2025-05-30T07:00:00'
 eT='2025-05-31T00:00:00'
 eui_product='eui-fsi174-image'
 eui_maxdt=900
+download=True
 npix=1000
 diff_clip=99.
 zoom_rsun=1.6

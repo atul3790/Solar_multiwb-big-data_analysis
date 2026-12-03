@@ -71,7 +71,7 @@ if __name__=='__main__':
 		warnings.filterwarnings('ignore')
 		from Multiwb_datamine import get_STEREO_imgs
 		sc=f'{stereo_root}/STEREO_{spacecraft.upper()}'
-		get_STEREO_imgs(sT,eT,euvi_dT,spacecraft,['EUVI'],[[euvi_wave]],outdir=stereo_root,helioviewer=False)
+		if download:get_STEREO_imgs(sT,eT,euvi_dT,spacecraft,['EUVI'],[[euvi_wave]],outdir=stereo_root,helioviewer=False)
 		crows=cor_files(f'{sc}/COR2/maps',sT,eT);cfiles=[p for t,p in crows]
 		efiles=nearest([t for t,p in crows],fits_times(f'{sc}/EUVI/{euvi_wave}',Time(sT)-euvi_maxdt*u.s,Time(eT)+euvi_maxdt*u.s),euvi_maxdt)
 		print(f'{len(cfiles)} COR2 images; {sum(e is not None for e in efiles)} with EUVI {euvi_wave} within {euvi_maxdt} s')

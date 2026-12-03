@@ -54,7 +54,6 @@ param_file='inputs/LASCO_overlay_inputs.py'
 
 #----------------------------------------------------------------------#
 
-download=True                      # True fills missing images/PFSS; False reuses database
 def helioviewer_requests(folder,detector):
 	"""Infer previous request (start,end,cadence) tuples from JP2 names only."""
 	times=[]

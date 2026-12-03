@@ -80,15 +80,20 @@ def metis_files(folder,sT,eT):
 	got=[(dh._hdr_time(p),p) for p in glob.glob(os.path.join(folder,'*.fits'))]
 	return [p for t,p in sorted(got,key=lambda x:x[0].mjd) if t0<=t<=t1]
 
-def get_eui(times,folder,product,maxdt):
-	"""Nearest SOAR L2 EUI file to each time (None if none within maxdt s); downloads missing ones."""
-	rows=dh._soar_query('v_sc_data_item','EUI',product,'L2',min(times)-maxdt*u.s,max(times)+maxdt*u.s)
+def get_eui(times,folder,product,maxdt,download=True):
+	"""Nearest SOAR L2 EUI file to each time (None if none within maxdt s); downloads missing ones.
+	download=False: nearest FITS already in folder (DATE-OBS), no SOAR access."""
+	if download:
+		rows=dh._soar_query('v_sc_data_item','EUI',product,'L2',min(times)-maxdt*u.s,max(times)+maxdt*u.s)
+		tr=Time([r['begin_time'] for r in rows]) if rows else None;get=lambda k:dh._soar_fetch(rows[k],folder)
+	else:
+		rows=[(dh._hdr_time(p),p) for p in glob.glob(os.path.join(folder,f'*{product}*.fits'))]
+		tr=Time([t for t,p in rows]) if rows else None;get=lambda k:rows[k][1]
 	if not rows:return [None]*len(times)
-	tr=Time([r['begin_time'] for r in rows])
 	out=[]
 	for t in times:
 		k=int(np.argmin(np.abs((tr-t).to_value(u.s))))
-		out.append(dh._soar_fetch(rows[k],folder) if abs((tr[k]-t).to_value(u.s))<=maxdt else None)
+		out.append(get(k) if abs((tr[k]-t).to_value(u.s))<=maxdt else None)
 	return out
 
 def frame_grid(m,npix):
@@ -245,7 +250,7 @@ if __name__=='__main__':
 		warnings.filterwarnings('ignore')
 		mfiles=metis_files(metis_dir,sT,eT)
 		print(f'{len(mfiles)} Metis images in {sT} -- {eT}')
-		efiles=get_eui([dh._hdr_time(p) for p in mfiles],eui_dir,eui_product,eui_maxdt)
+		efiles=get_eui([dh._hdr_time(p) for p in mfiles],eui_dir,eui_product,eui_maxdt,download)
 		print(f'{sum(e is not None for e in efiles)} frames have an EUI image within {eui_maxdt} s')
 		out=f'{outdir}_{metis_mode}-{eui_mode}'
 		base=0 if base_time is None else int(np.argmin([abs((dh._hdr_time(p)-Time(base_time)).to_value(u.s)) for p in mfiles]))

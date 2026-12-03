@@ -12,6 +12,7 @@ Plain name=value lines only.
 # spacecraft : 'A' or 'B'.
 # euvi_wave  : EUVI wavelength [A]: 171, 195, 284 or 304.
 # euvi_dT    : EUVI download cadence [s] for get_STEREO_imgs.
+# download   : True fetches missing EUVI images (get_STEREO_imgs); False uses only files on disk.
 # euvi_maxdt : largest allowed COR2-EUVI time difference [s]; else no EUVI in that frame.
 # sT,eT      : UTC window of COR2 images; with an 'rdiff' panel the first image is only the reference.
 # panels     : list of (panel a COR2, panel b EUVI) display pairs, one movie each; each entry is
@@ -46,6 +47,7 @@ spacecraft='A'
 euvi_wave=171
 euvi_dT=900
 euvi_maxdt=600
+download=True
 sT='2025-05-30T07:00:00'
 eT='2025-05-31T00:00:00'
 panels=[('rdiff','intensity'),('rdiff','rdiff')]
