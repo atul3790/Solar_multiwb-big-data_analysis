@@ -22,10 +22,15 @@ blank every off-disk pixel.
 Axes are Solar X/Y in solar radii (north-up grids centred on the Sun).
 Importable: metis_files, load_metis, get_eui, frame_grid, to_grid, extent_rsun, hgs_grid,
 light_curves, make_frames.
+Settings: a parameter file (param_file below); defaults and guide in inputs/SolO_overlay_inputs.py.
 """
+import sys
+from pathlib import Path
+_core=str(Path(__file__).resolve().parent/'core')
+if _core not in sys.path:sys.path.insert(0,_core)  # worker modules
+from load_params import load_params
 import os,glob,warnings
 from lc_panel import get_stix,read_user_csv,draw_lc,LAT_LABEL,LAT_YLABEL,LAT_YUNIT
-from pathlib import Path
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -49,71 +54,18 @@ from astropy.constants import c as c_light
 from sunpy.coordinates import get_earth
 from track_coronagraph_flows import write_mp4
 
-#################### INPUT PARAMETER GUIDE ####################
-# basedir    : event folder; every relative path below is inside it.
-# outdir     : frame folder stem; frames and movie go to <outdir>_<metis_mode>-<eui_mode>/.
-# metis_dir  : Metis L2 FITS folder (e.g. from Multiwb_datamine.get_Metis_imgs).
-# eui_dir    : EUI FITS folder; nearest missing files are downloaded here.
-# sT,eT      : UTC window of Metis images; with an 'rdiff' panel the first image is only the reference.
-# eui_product: SOAR descriptor, 'eui-fsi174-image' or 'eui-fsi304-image'.
-# eui_maxdt  : largest allowed Metis-EUI time difference [s]; else no EUI in the frame.
-# npix       : output grid size (square); half-width is the Metis outer field edge.
-# diff_clip  : percentile of |difference| over all frames that sets the grey limits.
-# zoom_rsun  : half-width of the magnified EUI panel, solar radii.
-# zoom_box   : None, or [x0,x1,y0,y1] Solar X/Y box in solar radii for panel (b) instead of
-#              +-zoom_rsun (e.g. a tall box around chosen active regions).
-# zoom_track : 1 = the zoom_box is set at the first frame and its centre then follows solar
-#              differential rotation (box size fixed); 0 = box fixed in Solar X/Y.
-# metis_mode : panel (a) Metis tB: 'rdiff' (running difference), 'bdiff' (base difference) or
-#              'intensity' (log scale).
-# eui_mode   : panel (b) EUI: 'rdiff', 'bdiff' or 'intensity'. Differences use the EUI images
-#              matched to the same Metis pair (rdiff) or base image (bdiff).
-# base_time  : UTC of the base image for 'bdiff' (nearest Metis image; EUI matched to it);
-#              None = first Metis image in sT-eT.
-# lc_panel   : 1 adds the light-curve panel: GOES on the left axis, STIX and/or the user CSV on
-#              right axes (offset when both); 0 omits it.
-# stix_dir   : STIX quick-look folder (Multiwb_datamine.get_STIX_LC; CSV for sT-eT reused).
-# stix_bands : STIX bands to draw, from '4-10 keV', '10-15 keV', '15-25 keV', '25-50 keV',
-#              '50-84 keV' (4-10 keV is the band of GOES XRS-B 1-8 A). 1-min means. None: no STIX.
-# goes_folder: GOES pickle cache (plot_goes_derivative); downloaded if no file covers sT-eT.
-# user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
-#              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
-#              time_error_seconds. None: no user curve.
-# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
-# user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
-# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
-#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
-#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-#################### INPUT ##################################################
-basedir='/path/to/event_folder'  # Event folder: all relative paths below live inside it
-outdir='SolO/Metis_EUI_frames'
-metis_dir='SolO/Metis/metis_tb'
-eui_dir='SolO/EUI/fsi174'
-sT='2025-05-30T07:00:00'
-eT='2025-05-31T00:00:00'
-eui_product='eui-fsi174-image'
-eui_maxdt=900
-npix=1000
-diff_clip=99.
-zoom_rsun=1.6
-zoom_box=None
-zoom_track=0
-metis_mode='rdiff'
-eui_mode='intensity'
-base_time=None
-lc_panel=1
-stix_dir='SolO/STIX'
-stix_bands=['4-10 keV','15-25 keV','25-50 keV']
-goes_folder='GOES'
-user_datacsv=None
-user_label='LAT >100 MeV'
-user_ylabel='LAT flux'
-user_yunit='ph cm$^{-2}$ s$^{-1}$'
-auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
-user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
-user_style='points'
-#############################################################################
 
+#################### INPUT ##################################################
+# param_file: Python file of settings (name=value lines). The default,
+#     inputs/SolO_overlay_inputs.py,
+#     holds every setting and the parameter guide.
+#     Copy it for other setups (e.g. one per event); settings a copy
+#     leaves out keep the values in inputs/. An unknown name stops the
+#     run. Relative paths: current folder first, else this folder.
+#     A path on the command line replaces it:
+#     python make_SolO_overlay_frames.py my_settings.py
+param_file='inputs/SolO_overlay_inputs.py'
+#############################################################################
 
 def load_metis(path):
 	"""Metis image (primary HDU) as a Map; zero/negative pixels (occulter, outside FoV) -> NaN."""
@@ -181,7 +133,7 @@ def light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv=None,user_la
 
 LABEL={'rdiff':'running diff.','bdiff':'base diff.'}
 
-def make_frames(mfiles,efiles,outdir,npix=1000,diff_clip=99.,zoom_rsun=1.6,eui_mode='intensity',lc=None,lc_window=None,zoom_box=None,zoom_track=False,metis_mode='rdiff',base=0):
+def make_frames(mfiles,efiles,outdir,npix=1000,diff_clip=99.,zoom_rsun=1.6,eui_mode='intensity',lc=None,lc_window=None,zoom_box=None,zoom_track=False,metis_mode='rdiff',base=0,eui_product='eui-fsi174-image'):
 	"""Write one PNG per Metis image (after the first if a panel is 'rdiff'); returns the PNG paths.
 	mfiles: time-sorted Metis FITS; efiles: matching EUI FITS or None (same length).
 	Left: Metis outside the occulter with EUI intensity inside. Right: EUI magnified to
@@ -283,6 +235,10 @@ def make_frames(mfiles,efiles,outdir,npix=1000,diff_clip=99.,zoom_rsun=1.6,eui_m
 	return paths
 
 if __name__=='__main__':
+	_here=Path(__file__).resolve().parent
+	if len(sys.argv)>1:param_file=sys.argv[1]  # a path on the command line replaces param_file
+	_pf=Path(param_file);_pf=(_pf if _pf.is_absolute() or _pf.exists() else _here/_pf).resolve()
+	globals().update(load_params(_here/'inputs'/'SolO_overlay_inputs.py',_pf));print('Settings:',_pf)
 	cwd=os.getcwd()
 	os.chdir(basedir)
 	try:
@@ -294,7 +250,7 @@ if __name__=='__main__':
 		out=f'{outdir}_{metis_mode}-{eui_mode}'
 		base=0 if base_time is None else int(np.argmin([abs((dh._hdr_time(p)-Time(base_time)).to_value(u.s)) for p in mfiles]))
 		lc=light_curves(sT,eT,stix_dir,stix_bands,goes_folder,user_datacsv,user_label,user_ylabel,user_style,user_yunit,auto_axis_fix,user_yscale) if lc_panel else None
-		paths=make_frames(mfiles,efiles,out,npix,diff_clip,zoom_rsun,eui_mode,lc,(sT,eT),zoom_box,bool(zoom_track),metis_mode,base)
+		paths=make_frames(mfiles,efiles,out,npix,diff_clip,zoom_rsun,eui_mode,lc,(sT,eT),zoom_box,bool(zoom_track),metis_mode,base,eui_product)
 		print(f'{len(paths)} frames in {out}')
 		mp4=Path(out)/(f'Metis_tB{metis_mode}_EUI'+eui_product.split('fsi')[1][:3]+eui_mode+('_zoomtrack' if zoom_box and zoom_track else '_zoombox' if zoom_box else '')+'.mp4')
 		write_mp4(paths,mp4);print(f'Saved MP4 of {len(paths)} frames: {mp4}')

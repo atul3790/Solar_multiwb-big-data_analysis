@@ -18,27 +18,29 @@ counts are added.
 
 Importable: compare_flow_inputs, zone_stats. Saves under outdir:
 flow_input_comparison.csv and flow_input_comparison.png. Inputs are not changed.
+Settings: a parameter file (param_file below); defaults and guide in inputs/flow_input_comparison_inputs.py.
 """
+import sys
 from pathlib import Path
+_core=str(Path(__file__).resolve().parent/'core')
+if _core not in sys.path:sys.path.insert(0,_core)  # worker modules
+from load_params import load_params
 import json
 import numpy as np
 import pandas as pd
 from astropy.time import Time
 
-#################### INPUT PARAMETER GUIDE ####################
-# basedir: Folder holding motion_cache/ (e.g. <event>/LASCO_LAT_frames); outputs are saved under it.
-# outdir: Folder inside basedir for flow_input_comparison.csv and .png.
-# cache_a: Cache with the reference flow (usually flow_input='intensity'), relative to basedir.
-# cache_b: Cache to compare (usually a copy recomputed with 'base_difference').
-# regions_a: regions.csv of the frames rendered from cache_a; '' skips the region counts.
-# regions_b: regions.csv of the frames rendered from cache_b; '' skips the region counts.
+
 #################### INPUT ##################################################
-basedir='/path/to/event_folder/LASCO_LAT_frames'  # Folder holding motion_cache/; outputs are saved under it
-outdir='flow_input_comparison'               # inside basedir
-cache_a='motion_cache/<intensity cache>'       # intensity flow (relative to basedir)
-cache_b='motion_cache/<base-difference copy>'  # base-difference flow
-regions_a=''                                  # regions.csv of the cache_a render; '' skips
-regions_b=''                                  # regions.csv of the cache_b render; '' skips
+# param_file: Python file of settings (name=value lines). The default,
+#     inputs/flow_input_comparison_inputs.py,
+#     holds every setting and the parameter guide.
+#     Copy it for other setups (e.g. one per event); settings a copy
+#     leaves out keep the values in inputs/. An unknown name stops the
+#     run. Relative paths: current folder first, else this folder.
+#     A path on the command line replaces it:
+#     python flow_input_comparison.py my_settings.py
+param_file='inputs/flow_input_comparison_inputs.py'
 #############################################################################
 
 def _scale(cache):
@@ -107,6 +109,10 @@ def _plot(df,path,la,lb):
 	ax[2].set_xlabel('hours since base');[a.legend(fontsize=7) for a in ax];fig.tight_layout();fig.savefig(path,dpi=110);plt.close(fig)
 
 if __name__=='__main__':
+	_here=Path(__file__).resolve().parent
+	if len(sys.argv)>1:param_file=sys.argv[1]  # a path on the command line replaces param_file
+	_pf=Path(param_file);_pf=(_pf if _pf.is_absolute() or _pf.exists() else _here/_pf).resolve()
+	globals().update(load_params(_here/'inputs'/'flow_input_comparison_inputs.py',_pf));print('Settings:',_pf)
 	import os
 	cwd=os.getcwd()
 	os.chdir(basedir)

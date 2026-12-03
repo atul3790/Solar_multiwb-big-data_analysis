@@ -15,9 +15,14 @@ files reused); the image nearest each COR2 time within euvi_maxdt is used, in DN
 Dependencies: numpy, matplotlib, astropy, sunpy, scipy, pandas, FFmpeg; Solar_data_mining on
 PYTHONPATH. Importing this file defines the INPUT values and functions only; nothing runs.
 Importable: cor_files, nearest (make_frames and fits_times come from make_AIA_LASCO_overlay_frames).
+Settings: a parameter file (param_file below); defaults and guide in inputs/STEREO_EUVI_overlay_inputs.py.
 """
-import os,warnings
+import sys
 from pathlib import Path
+_core=str(Path(__file__).resolve().parent/'core')
+if _core not in sys.path:sys.path.insert(0,_core)  # worker modules
+from load_params import load_params
+import os,warnings
 import numpy as np
 import astropy.units as u
 from astropy.io import fits
@@ -26,68 +31,18 @@ from make_AIA_LASCO_overlay_frames import fits_times,make_frames
 from make_SolO_overlay_frames import light_curves
 from track_coronagraph_flows import write_mp4
 
-#################### INPUT PARAMETER GUIDE ####################
-# basedir    : event folder; every relative path below is inside it.
-# outdir     : frame folder stem; frames and MP4 go to <outdir>_<a> (a==b) or <outdir>_<a>-<b>.
-# stereo_root: STEREO folder (holds STEREO_<sc>/COR2/maps and STEREO_<sc>/EUVI/<wave>).
-# spacecraft : 'A' or 'B'.
-# euvi_wave  : EUVI wavelength [A]: 171, 195, 284 or 304.
-# euvi_dT    : EUVI download cadence [s] for get_STEREO_imgs.
-# euvi_maxdt : largest allowed COR2-EUVI time difference [s]; else no EUVI in that frame.
-# sT,eT      : UTC window of COR2 images; with an 'rdiff' panel the first image is only the reference.
-# panels     : list of (panel a COR2, panel b EUVI) display pairs, one movie each; each entry is
-#              'rdiff' (running difference), 'bdiff' (base difference) or 'intensity'.
-# base_time  : UTC of the base image for 'bdiff' (nearest COR2 image; EUVI matched to it);
-#              None = first COR2 image in sT-eT.
-# npix       : panel (a) grid size; half-width is the farthest COR2 pixel.
-# diff_clip  : percentile setting the grey limits (|difference|, or intensity 100-p..p for log).
-# disk_rsun  : half-width of the full-disk EUVI panel (b), solar radii.
-# inner_r    : radius [R_sun] of the EUVI image shown inside the COR2 occulter (EUVI field ~1.6).
-# occ_rsun   : COR2 pixels inside this radius [R_sun] are blanked (occulter pedestal and
-#              diffraction ring in the FITS; science field starts at ~2.5).
-# lc_panel   : 1 adds the light-curve panel: GOES on the left axis, STIX and/or the user CSV on
-#              right axes (offset when both); 0 omits it.
-# stix_dir   : STIX quick-look folder (get_STIX_LC; CSV for sT-eT reused).
-# stix_bands : STIX bands, from '4-10 keV','10-15 keV','15-25 keV','25-50 keV','50-84 keV'. None: no STIX.
-# goes_folder: GOES pickle cache (plot_goes_derivative); downloaded if no file covers sT-eT.
-# user_datacsv: optional light-curve CSV inside basedir (Fermi-LAT, radio, ...): datetime (UTC),
-#              flux; optional flux_error or flux_error_lower/_upper, is_upper_limit,
-#              time_error_seconds. None: no user curve.
-# user_label, user_ylabel, user_yunit: legend label, axis name and unit of the user curve.
-# user_style : 'points' (error bars, upper-limit arrows) or 'line' (dense series, e.g. radio).
-# auto_axis_fix: True applies the GOES/STIX axis rule to the user axis (data within 1000x:
-#     divided by 10^p, p=floor(log10(sqrt(ymin*ymax))), label 'name (x10^p unit)'; wider: log10
-#     of the data, label 'log(name) (unit)'). False: user_yscale 'linear' or 'log', unscaled.
-#################### INPUT ##################################################
-basedir='/path/to/event_folder'
-outdir='STEREO_EUVI_frames/COR2_EUVI171'
-stereo_root='STEREO'
-spacecraft='A'
-euvi_wave=171
-euvi_dT=900
-euvi_maxdt=600
-sT='2025-05-30T07:00:00'
-eT='2025-05-31T00:00:00'
-panels=[('rdiff','intensity'),('rdiff','rdiff')]
-base_time=None
-npix=1000
-diff_clip=99.
-disk_rsun=1.3
-inner_r=1.55
-occ_rsun=2.5
-lc_panel=1
-stix_dir='SolO/STIX'
-stix_bands=['4-10 keV','15-25 keV','25-50 keV']
-goes_folder='GOES'
-user_datacsv=None
-user_label='LAT >100 MeV'
-user_ylabel='LAT flux'
-user_yunit='ph cm$^{-2}$ s$^{-1}$'
-auto_axis_fix=True       # True: GOES/STIX axis rule; False: user_yscale as given
-user_yscale='log'        # 'linear' or 'log' (auto_axis_fix=False only)
-user_style='points'
-#############################################################################
 
+#################### INPUT ##################################################
+# param_file: Python file of settings (name=value lines). The default,
+#     inputs/STEREO_EUVI_overlay_inputs.py,
+#     holds every setting and the parameter guide.
+#     Copy it for other setups (e.g. one per event); settings a copy
+#     leaves out keep the values in inputs/. An unknown name stops the
+#     run. Relative paths: current folder first, else this folder.
+#     A path on the command line replaces it:
+#     python make_STEREO_EUVI_overlay_frames.py my_settings.py
+param_file='inputs/STEREO_EUVI_overlay_inputs.py'
+#############################################################################
 
 def cor_files(folder,sT,eT):
 	"""[(Time, path)] of the full-resolution coronagraph FITS in folder inside [sT,eT], time-sorted."""
@@ -106,6 +61,10 @@ def nearest(times,rows,maxdt):
 	return out
 
 if __name__=='__main__':
+	_here=Path(__file__).resolve().parent
+	if len(sys.argv)>1:param_file=sys.argv[1]  # a path on the command line replaces param_file
+	_pf=Path(param_file);_pf=(_pf if _pf.is_absolute() or _pf.exists() else _here/_pf).resolve()
+	globals().update(load_params(_here/'inputs'/'STEREO_EUVI_overlay_inputs.py',_pf));print('Settings:',_pf)
 	cwd=os.getcwd()
 	os.chdir(basedir)
 	try:

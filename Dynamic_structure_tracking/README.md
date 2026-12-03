@@ -16,6 +16,8 @@ Image download and preparation come from the companion repository **[Solar_data_
 ## Contents
 
 - [Installation](#installation)
+- [Code folder layout](#code-folder-layout)
+- [Settings: parameter files](#settings-parameter-files)
 - [Event folder layout](#event-folder-layout)
 - [Runnable scripts](#runnable-scripts)
 - [How a flow run works](#how-a-flow-run-works)
@@ -31,21 +33,54 @@ Image download and preparation come from the companion repository **[Solar_data_
 ```bash
 git clone https://github.com/atul3790/Solar_data_mining.git
 git clone https://github.com/atul3790/Solar_multiwb-big-data_analysis.git
-export PYTHONPATH=$PWD/Solar_data_mining:$PWD/Solar_multiwb-big-data_analysis/Dynamic_structure_tracking:$PYTHONPATH
+export PYTHONPATH=$PWD/Solar_data_mining:$PYTHONPATH
 python -m pip install -r Solar_multiwb-big-data_analysis/Dynamic_structure_tracking/requirements.txt
 ```
 
-Set `basedir` in each launcher to your own event folder; the published scripts carry the placeholder `/path/to/event_folder`.
+The scripts are not an installed package. Keep the folder together: each script adds its `core/` folder to the import path itself. Put `Dynamic_structure_tracking/core` on your `PYTHONPATH` only to import the worker modules in your own code, or to call `solar_overlay.pfss_context_maps` outside the scripts. MP4 writing needs the `ffmpeg` executable on your `PATH`.
 
-The scripts are modules, not an installed package. Keep every `.py` file of this folder together, because the launchers import their sibling modules by name. MP4 writing needs the `ffmpeg` executable on your `PATH`.
+## Code folder layout
+
+```
+Dynamic_structure_tracking/
+  track_dynamic_structures_*.py    flow scripts (LASCO, STEREO, STEREO_COR2_HI1, SolO)
+  make_*_overlay_frames.py         overlay scripts (LASCO, STEREO, PSP_WISPR, SolO, AIA_LASCO, STEREO_EUVI)
+  flow_input_comparison.py         flow comparison of two caches
+  inputs/<name>_inputs.py          settings of each script, with the parameter guide
+  core/                            worker modules used by the scripts
+```
+
+## Settings: parameter files
+
+Each script's INPUT block has one setting, `param_file`, the path of a Python file of plain `name=value` settings. By default it is the script's file in `inputs/` (table below), which holds every setting with its parameter guide; the published copies carry placeholders such as `basedir='/path/to/event_folder'`. Either edit that file, or copy it (e.g. one per event, kept with the event) and point `param_file` at the copy, or give the path on the command line:
+
+```bash
+python track_dynamic_structures_LASCO.py /data/events/SGRE20250530/LASCO_C2_flow.py
+```
+
+The script reads its `inputs/` file first and then the parameter file, so a copy may list only the settings it changes. A name that `inputs/` does not define (a typo) stops the run. A relative `param_file` is looked up in the current folder, then in the script's folder.
+
+| Script | Settings file |
+|---|---|
+| `track_dynamic_structures_LASCO.py` | `inputs/LASCO_flow_inputs.py` |
+| `track_dynamic_structures_STEREO.py` | `inputs/STEREO_flow_inputs.py` |
+| `track_dynamic_structures_STEREO_COR2_HI1.py` | `inputs/COR2_HI1_flow_inputs.py` |
+| `track_dynamic_structures_SolO.py` | `inputs/SolO_flow_inputs.py` |
+| `make_LASCO_overlay_frames.py` | `inputs/LASCO_overlay_inputs.py` |
+| `make_STEREO_overlay_frames.py` | `inputs/STEREO_overlay_inputs.py` |
+| `make_PSP_WISPR_overlay_frames.py` | `inputs/PSP_WISPR_overlay_inputs.py` |
+| `make_SolO_overlay_frames.py` | `inputs/SolO_overlay_inputs.py` |
+| `make_AIA_LASCO_overlay_frames.py` | `inputs/AIA_LASCO_overlay_inputs.py` |
+| `make_STEREO_EUVI_overlay_frames.py` | `inputs/STEREO_EUVI_overlay_inputs.py` |
+| `flow_input_comparison.py` | `inputs/flow_input_comparison_inputs.py` |
 
 ## Event folder layout
 
-Each event study uses one `basedir`. Every relative path in the launchers' INPUT blocks resolves inside it, and the overlay makers change into it first, so any script can be run from anywhere.
+Each event study uses one `basedir`. Every relative path in the parameter files resolves inside it, and the overlay makers change into it first, so any script can be run from anywhere.
 
 ```
 <basedir>/                       one folder per event
-  LAT_fluxLC.csv                 Fermi-LAT light curve (user supplied)
+  data/                          user files, e.g. data/LAT_fluxLC.csv (Fermi-LAT light curve, user_datacsv)
   GOES/                          shared GOES cache: any pickle spanning the window is reused
   NOAA_SRS/                      NOAA Solar Region Summaries + AR_location.json
   PFSS/<YYYYMMDD_HHMMSS>/        PFSS snapshots at UTC multiples of PFSS_dT (00, 06, ... UT)
@@ -71,7 +106,7 @@ GOES, NOAA SRS, PFSS and GONG files are downloaded once per event and reused by 
 
 ## Runnable scripts
 
-Edit only the INPUT block of a script, then run it with `python script.py` or `%run script.py`. Each INPUT block is preceded by a commented guide that explains every setting.
+Set the script's parameter file (see above), then run it with `python script.py [parameter file]` or `%run script.py`.
 
 | Script | What it makes |
 |---|---|
@@ -90,7 +125,7 @@ Edit only the INPUT block of a script, then run it with `python script.py` or `%
 ## How a flow run works
 
 ```
-launcher INPUT
+launcher (param_file -> core/load_params)
   └─ motion_frame_pipeline_V1.make_frames_V1      (LASCO / STEREO / SolO launchers)
      combined_frame_pipeline.make_combined_frames (COR2 + HI1 launcher)
        1. prepare_sources       fill missing image bins: Level-1 → Helioviewer → Level-0.5
@@ -112,6 +147,8 @@ launcher INPUT
 Steps 1–3 build the motion cache, which is slow (downloads, alignment and flow). With `reuse_cache='latest'` or a cache path, only step 5 runs again. This is the quick way to change detection thresholds, display, AR lines, the speed colour bar or arrows. `flow_input` and `flow_bin` are part of the cache: to change them, copy the cache and run `recompute_flow` on the copy.
 
 ## Modules
+
+All modules below are in `core/`, except the overlay makers, which are scripts in the top folder. `core/load_params.py` reads the settings of every script (`load_params`).
 
 ### Pipelines
 
@@ -157,7 +194,7 @@ These three scripts share one design:
 - Grey limits are set by the `diff_clip` percentile of |difference| over all frames, so the contrast is the same in every frame.
 - The light-curve panel is in Earth light-arrival UT. Each frame's time is shifted from the spacecraft to Earth by light travel time before its line is drawn.
 
-Importing any of them only defines the INPUT values and functions, so the functions can be used in your own scripts.
+Importing any of them only defines functions (their settings are in `inputs/`), so the functions can be used in your own scripts.
 
 ### `make_SolO_overlay_frames.py` (Solar Orbiter Metis + EUI)
 
@@ -212,7 +249,7 @@ Run this from the event folder (or `os.chdir(basedir)` first), since the folder 
 
 ## Key settings
 
-These are the less obvious ones; the guide above each INPUT block documents every setting.
+These are the less obvious ones; the guide in each `inputs/` file documents every setting.
 
 | Setting | Meaning |
 |---|---|
@@ -258,7 +295,7 @@ The motion cache goes in `<outdir>/motion_cache/<name>/`. It holds the aligned d
 
 ## Example
 
-Redraw a STEREO COR2 + HI1 event with fewer AR lines and no arrows, without downloading or recomputing flow. In the launcher's INPUT block:
+Redraw a STEREO COR2 + HI1 event with fewer AR lines and no arrows, without downloading or recomputing flow. Write a short parameter file, e.g. `redraw.py`, with only the settings that differ from `inputs/COR2_HI1_flow_inputs.py`:
 
 ```python
 basedir='/data/events/SGRE20250530'
@@ -273,14 +310,14 @@ show_velocity_vectors=0
 Then run:
 
 ```bash
-python track_dynamic_structures_STEREO_COR2_HI1.py
+python track_dynamic_structures_STEREO_COR2_HI1.py redraw.py
 ```
 
 ## Notes and limitations
 
 - **Arrow speeds are nominal.** They are projected, image-plane pattern speeds and are prone to detection and projection effects. Use them to follow structures, not as plasma velocities.
 - **STEREO HI1** has no Helioviewer source. Level-1 files are used when present locally (from UKSSDC, which needs a login); otherwise SSC Level-0.5 sums are downloaded.
-- **LASCO C3 spoke:** `spoke_pa` masks the C3 support pylon. Check its position angle for each new date; the launcher's comment says to set `spoke_halfwidth=0` for C2.
+- **LASCO C3 spoke:** `spoke_pa` masks the C3 support pylon. Check its position angle for each new date; the comment in `inputs/LASCO_flow_inputs.py` says to set `spoke_halfwidth=0` for C2.
 - **Fast CMEs in LASCO C2:** at `npix=512` (0.025 R☉ per pixel) a 1500 km/s front moves ~60 pixels per 12-min frame. Keep `flow_bin='auto'` (6 for C2) and use `flow_input='base_difference'`: on 2025-05-31 this raised the C2 front speeds from ~40 to ~900 km/s (90th percentile), while intensity input stayed near 100–260 km/s because the steep radial gradient dominates the flow input.
 - **Which LASCO source a run used** is printed as a coverage table and saved as `coverage_report.csv` in the cache. If a window shows weak, posterised differences, check whether Helioviewer was chosen (8-bit, bright parts clipped); `helioviewer=0` forces science FITS, at the cost of frames where they are missing.
 - **CDAW PNGs (`use_CDAW_pngs=1`)** are C2 only: CDAW has no C3 intensity composite, and `recompute_flow` does not apply to these caches. CDAW's server drops some requests; downloads are retried (then `curl`), files already saved are reused, and a rerun fills remaining gaps. Speeds are approximate (display units).
